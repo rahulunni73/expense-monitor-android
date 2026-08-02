@@ -1,0 +1,21 @@
+package com.lazycoder.expensemonitor.data.local.entity
+
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+import java.util.Date
+
+@Entity(tableName = "chit_funds")
+data class ChitFund(
+    @PrimaryKey val id: String,
+    val name: String,
+    val monthlyContribution: Double,
+    val chitValue: Double,
+    val startDate: Date,
+    val numberOfMonths: Int,
+    val organizer: String? = null,
+    val paidContributions: List<Int> = emptyList(),
+    val payoutMonth: Int? = null,
+    val payoutAmount: Double? = null,
+    val penalties: List<InstallmentPenalty> = emptyList(),
+    val note: String? = null
+)

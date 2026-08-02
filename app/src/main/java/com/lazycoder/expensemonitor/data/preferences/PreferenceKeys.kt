@@ -1,0 +1,23 @@
+package com.lazycoder.expensemonitor.data.preferences
+
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+
+object PreferenceKeys {
+    val HAS_SEEN_ONBOARDING = booleanPreferencesKey("has_seen_onboarding")
+    val APP_LOCK_ENABLED = booleanPreferencesKey("app_lock_enabled")
+    val DEBTS_TAB_ENABLED = booleanPreferencesKey("debts_tab_enabled")
+    val THEME_ID = stringPreferencesKey("theme_id")
+
+    val EMI_REMINDERS_ENABLED = booleanPreferencesKey("emi_reminders_enabled")
+    val EMI_REMINDERS_LOANS_ENABLED = booleanPreferencesKey("emi_reminders_loans_enabled")
+    val EMI_REMINDERS_CREDIT_CARDS_ENABLED = booleanPreferencesKey("emi_reminders_credit_cards_enabled")
+    val EMI_REMINDERS_CHIT_FUNDS_ENABLED = booleanPreferencesKey("emi_reminders_chit_funds_enabled")
+    val EMI_REMINDERS_LEAD_DAYS = intPreferencesKey("emi_reminders_lead_days")
+    val EMI_REMINDERS_TIME_HOUR = intPreferencesKey("emi_reminders_time_hour")
+    val EMI_REMINDERS_TIME_MINUTE = intPreferencesKey("emi_reminders_time_minute")
+
+    val DISPLAY_NAME = stringPreferencesKey("display_name")
+    val BUDGET_PERIOD = stringPreferencesKey("budget_period")
+}

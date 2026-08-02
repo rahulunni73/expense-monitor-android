@@ -1,0 +1,244 @@
+package com.lazycoder.expensemonitor.ui.screens.transactions.addedit
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.navigation.toRoute
+import com.lazycoder.expensemonitor.data.local.entity.Category
+import com.lazycoder.expensemonitor.data.local.entity.CategoryType
+import com.lazycoder.expensemonitor.data.local.entity.Transaction
+import com.lazycoder.expensemonitor.data.repository.CategoryRepository
+import com.lazycoder.expensemonitor.data.repository.TransactionRepository
+import com.lazycoder.expensemonitor.domain.VoiceTransactionParser
+import com.lazycoder.expensemonitor.navigation.RootDestination
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.util.Date
+import java.util.UUID
+import javax.inject.Inject
+
+data class AddEditTransactionUiState(
+    val isEditMode: Boolean = false,
+    val type: CategoryType = CategoryType.EXPENSE,
+    val amountInput: String = "0",
+    val pendingOperator: Char? = null,
+    val firstOperand: String? = null,
+    val allCategories: List<Category> = emptyList(),
+    val selectedCategory: Category? = null,
+    val date: Date = Date(),
+    val note: String = ""
+) {
+    val categoriesForType: List<Category>
+        get() = allCategories.filter { it.type == type }.sortedBy { it.name }
+    val hasPendingOperation: Boolean get() = pendingOperator != null
+    val displayAmount: String
+        get() = if (pendingOperator != null && firstOperand != null) {
+            "$firstOperand $pendingOperator $amountInput"
+        } else {
+            amountInput
+        }
+    val amount: Double get() = amountInput.toDoubleOrNull() ?: 0.0
+    val canSave: Boolean get() = !hasPendingOperation && amount > 0 && selectedCategory != null
+}
+
+@HiltViewModel
+class AddEditTransactionViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
+    private val transactionRepository: TransactionRepository,
+    private val categoryRepository: CategoryRepository
+) : ViewModel() {
+
+    private val transactionId: String? =
+        savedStateHandle.toRoute<RootDestination.AddEditTransaction>().transactionId
+
+    private val _uiState = MutableStateFlow(AddEditTransactionUiState(isEditMode = transactionId != null))
+    val uiState: StateFlow<AddEditTransactionUiState> = _uiState.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            categoryRepository.observeAll().collect { categories ->
+                _uiState.update { it.copy(allCategories = categories) }
+            }
+        }
+        transactionId?.let { loadExistingTransaction(it) }
+    }
+
+    private fun loadExistingTransaction(id: String) {
+        viewModelScope.launch {
+            val existing = transactionRepository.fetchAll().firstOrNull { it.id == id } ?: return@launch
+            val categories = categoryRepository.fetchAll()
+            _uiState.update {
+                it.copy(
+                    type = existing.type,
+                    amountInput = formatAmountForInput(existing.amount),
+                    selectedCategory = categories.firstOrNull { c -> c.name == existing.category },
+                    date = existing.date,
+                    note = existing.title
+                )
+            }
+        }
+    }
+
+    fun onTypeSelected(type: CategoryType) {
+        _uiState.update { it.copy(type = type, selectedCategory = null) }
+    }
+
+    fun onDigitPressed(digit: Char) {
+        _uiState.update { state ->
+            val current = state.amountInput
+            val updated = if (current == "0") digit.toString() else current + digit
+            state.copy(amountInput = updated.take(MAX_AMOUNT_LENGTH))
+        }
+    }
+
+    fun onDecimalPressed() {
+        _uiState.update { state ->
+            if (state.amountInput.contains('.')) state
+            else state.copy(amountInput = state.amountInput + ".")
+        }
+    }
+
+    fun onBackspacePressed() {
+        _uiState.update { state ->
+            val trimmed = state.amountInput.dropLast(1)
+            state.copy(amountInput = trimmed.ifEmpty { "0" })
+        }
+    }
+
+    fun onOperatorPressed(operator: Char) {
+        _uiState.update { state ->
+            // If an operation is already pending, chain: evaluate it first (e.g.
+            // "56 + 3" then pressing "+" again becomes "59 +"), matching standard
+            // calculator behavior rather than discarding the pending operand.
+            val resolvedFirst = if (state.pendingOperator != null && state.firstOperand != null) {
+                evaluate(state.firstOperand, state.pendingOperator, state.amountInput)
+            } else {
+                state.amountInput
+            }
+            state.copy(
+                firstOperand = resolvedFirst,
+                pendingOperator = operator,
+                amountInput = "0"
+            )
+        }
+    }
+
+    fun onEqualsPressed() {
+        _uiState.update { state ->
+            val operator = state.pendingOperator ?: return@update state
+            val first = state.firstOperand ?: return@update state
+            state.copy(
+                amountInput = evaluate(first, operator, state.amountInput),
+                firstOperand = null,
+                pendingOperator = null
+            )
+        }
+    }
+
+    private fun evaluate(first: String, operator: Char, second: String): String {
+        val a = first.toDoubleOrNull() ?: 0.0
+        val b = second.toDoubleOrNull() ?: 0.0
+        val result = if (operator == '+') a + b else a - b
+        return formatAmountForInput(result)
+    }
+
+    fun onCategorySelected(category: Category) {
+        _uiState.update { it.copy(selectedCategory = category) }
+    }
+
+    fun onDateSelected(date: Date) {
+        _uiState.update { it.copy(date = date) }
+    }
+
+    fun onNoteChanged(note: String) {
+        _uiState.update { it.copy(note = note) }
+    }
+
+    /** Applies a parsed voice transcript to the form — same fields a manual entry would
+     * set, no separate confirmation screen. An unmatched category is left null for the
+     * user to pick manually, and the date always resets to today regardless of whatever
+     * was previously set, per spec's "voice logging is inherently in-the-moment" rule. */
+    fun onVoiceTranscript(transcript: String) {
+        val result = VoiceTransactionParser.parse(transcript, _uiState.value.allCategories)
+        _uiState.update { state ->
+            state.copy(
+                type = result.type,
+                amountInput = result.amount?.let(::formatAmountForInput) ?: "0",
+                pendingOperator = null,
+                firstOperand = null,
+                selectedCategory = result.category,
+                note = result.note,
+                date = Date()
+            )
+        }
+    }
+
+    fun onCreateCategory(name: String, icon: String) {
+        val trimmedName = name.trim()
+        if (trimmedName.isEmpty()) return
+        val newCategory = Category(
+            id = UUID.randomUUID().toString(),
+            name = trimmedName,
+            icon = icon,
+            type = _uiState.value.type,
+            isSystemDefined = false
+        )
+        viewModelScope.launch {
+            categoryRepository.add(newCategory)
+            _uiState.update { it.copy(selectedCategory = newCategory) }
+        }
+    }
+
+    fun save(onSaved: () -> Unit) {
+        val state = _uiState.value
+        val category = state.selectedCategory ?: return
+        if (!state.canSave) return
+        viewModelScope.launch {
+            if (transactionId != null) {
+                val existing = transactionRepository.fetchAll().firstOrNull { it.id == transactionId }
+                val updated = (existing ?: Transaction(
+                    id = transactionId,
+                    title = state.note,
+                    amount = state.amount,
+                    category = category.name,
+                    type = state.type,
+                    date = state.date,
+                    categoryIcon = category.icon
+                )).copy(
+                    title = state.note,
+                    amount = state.amount,
+                    category = category.name,
+                    type = state.type,
+                    date = state.date,
+                    categoryIcon = category.icon,
+                    lastModified = Date()
+                )
+                transactionRepository.update(updated)
+            } else {
+                transactionRepository.add(
+                    Transaction(
+                        id = UUID.randomUUID().toString(),
+                        title = state.note,
+                        amount = state.amount,
+                        category = category.name,
+                        type = state.type,
+                        date = state.date,
+                        categoryIcon = category.icon
+                    )
+                )
+            }
+            onSaved()
+        }
+    }
+
+    companion object {
+        private const val MAX_AMOUNT_LENGTH = 12
+    }
+}
+
+private fun formatAmountForInput(amount: Double): String =
+    if (amount == amount.toLong().toDouble()) amount.toLong().toString() else amount.toString()

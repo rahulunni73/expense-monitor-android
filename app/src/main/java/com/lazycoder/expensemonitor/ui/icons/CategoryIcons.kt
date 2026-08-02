@@ -1,0 +1,55 @@
+package com.lazycoder.expensemonitor.ui.icons
+
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Label
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
+import androidx.compose.material.icons.filled.AttachMoney
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.CardGiftcard
+import androidx.compose.material.icons.filled.CreditCard
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Flight
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Laptop
+import androidx.compose.material.icons.filled.LocalCafe
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.Pets
+import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.ShoppingBag
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Work
+import androidx.compose.ui.graphics.vector.ImageVector
+
+object CategoryIcons {
+
+    private val iconMap: Map<String, ImageVector> = mapOf(
+        "house.fill" to Icons.Filled.Home,
+        "fork.knife" to Icons.Filled.Restaurant,
+        "car.fill" to Icons.Filled.DirectionsCar,
+        "film.fill" to Icons.Filled.Movie,
+        "bag.fill" to Icons.Filled.ShoppingBag,
+        "heart.fill" to Icons.Filled.Favorite,
+        "doc.text.fill" to Icons.Filled.Description,
+        "briefcase.fill" to Icons.Filled.Work,
+        "banknote.fill" to Icons.Filled.AttachMoney,
+        "laptopcomputer" to Icons.Filled.Laptop,
+        "chart.line.uptrend.xyaxis" to Icons.AutoMirrored.Filled.TrendingUp,
+        "gift.fill" to Icons.Filled.CardGiftcard,
+        "star.fill" to Icons.Filled.Star,
+        "pawprint.fill" to Icons.Filled.Pets,
+        "airplane" to Icons.Filled.Flight,
+        "book.fill" to Icons.AutoMirrored.Filled.MenuBook,
+        "cup.and.saucer.fill" to Icons.Filled.LocalCafe,
+        "bolt.fill" to Icons.Filled.Bolt,
+        "creditcard.fill" to Icons.Filled.CreditCard
+    )
+
+    private val fallback: ImageVector = Icons.AutoMirrored.Filled.Label
+
+    fun iconFor(identifier: String): ImageVector = iconMap[identifier] ?: fallback
+
+    val palette: List<String> = iconMap.keys.toList()
+}
