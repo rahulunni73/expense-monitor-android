@@ -41,22 +41,16 @@ class MainActivity : FragmentActivity() {
 
         var keepSplashOnScreen = true
         splashScreen.setKeepOnScreenCondition { keepSplashOnScreen }
-        // The framework re-applies postSplashScreenTheme to the window when the splash
-        // exits, which can reset system bar appearance back to the theme's default —
-        // after Compose's own SideEffect (below) already set it. Re-apply once more right
-        // after removal to close that timing gap.
-        var currentDarkThemeForStatusBar = false
+        // Only handles the visual fade + view cleanup. System bar appearance is owned
+        // entirely by Compose's SideEffect below — see values/themes.xml +
+        // values-night/themes.xml for how the OS's own pre-process "starting window"
+        // (rendered before any of this code runs) gets its icon appearance right from
+        // the start.
         splashScreen.setOnExitAnimationListener { splashScreenView ->
             splashScreenView.view.animate()
                 .alpha(0f)
                 .setDuration(300L)
-                .withEndAction {
-                    splashScreenView.remove()
-                    WindowCompat.getInsetsController(window, splashScreenView.view).apply {
-                        isAppearanceLightStatusBars = !currentDarkThemeForStatusBar
-                        isAppearanceLightNavigationBars = !currentDarkThemeForStatusBar
-                    }
-                }
+                .withEndAction { splashScreenView.remove() }
                 .start()
         }
 
@@ -75,21 +69,23 @@ class MainActivity : FragmentActivity() {
             val shouldShowLockScreen by appLockViewModel.shouldShowLockScreen.collectAsState()
             val onboardingViewModel: OnboardingViewModel = hiltViewModel()
             val shouldShowOnboarding by onboardingViewModel.shouldShowOnboarding.collectAsState()
-            val darkTheme = isSystemInDarkTheme()
+            // themePreset (Midnight/Noir/Dusk/Slate/Sage/Lagoon/Onyx) is only the color
+            // palette — this app has no separate Light/Dark/System override setting, so
+            // dark/light has only ever followed the device's own system setting.
+            val isAppInDarkTheme = isSystemInDarkTheme()
 
             // System status/nav bar icon appearance doesn't follow ExpenseMonitorTheme's
-            // colorScheme automatically (that's Compose-only) — set it explicitly here so
-            // it reacts to the same dark/light resolution the app theme uses.
+            // colorScheme automatically (that's Compose-only) — set it explicitly here,
+            // as the single source of truth for everything after the OS starting window.
             val view = LocalView.current
             SideEffect {
-                currentDarkThemeForStatusBar = darkTheme
                 WindowCompat.getInsetsController(window, view).apply {
-                    isAppearanceLightStatusBars = !darkTheme
-                    isAppearanceLightNavigationBars = !darkTheme
+                    isAppearanceLightStatusBars = !isAppInDarkTheme
+                    isAppearanceLightNavigationBars = !isAppInDarkTheme
                 }
             }
 
-            ExpenseMonitorTheme(themePreset = themePreset, darkTheme = darkTheme) {
+            ExpenseMonitorTheme(themePreset = themePreset, darkTheme = isAppInDarkTheme) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     AppNavHost()
                     // LockScreen auto-triggers a system biometric prompt as soon as it

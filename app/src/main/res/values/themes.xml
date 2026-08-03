@@ -1,11 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.MyApplication" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.MyApplication" parent="android:Theme.Material.Light.NoActionBar">
+        <!-- Hard guarantee that the status/nav bars are transparent at the theme level,
+             not just via enableEdgeToEdge()'s runtime call — the postSplashScreenTheme
+             swap happens at the window-theme level when the splash exits, and can
+             otherwise reassert a solid bar color right as the splash fades out. -->
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
 
     <style name="Theme.App.Starting" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/splash_background</item>
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
         <item name="postSplashScreenTheme">@style/Theme.MyApplication</item>
+        <!-- Static (not runtime) icon appearance for the OS's own pre-process "starting
+             window" — the placeholder the system draws from this theme alone, before our
+             process/installSplashScreen()/Compose even run. Light-mode default here; see
+             values-night/themes.xml for the dark-mode override. -->
+        <item name="android:windowLightStatusBar">true</item>
+<!--        <item name="android:windowLightNavigationBar">true</item>-->
     </style>
 </resources>

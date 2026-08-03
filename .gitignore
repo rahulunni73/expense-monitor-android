@@ -10,4 +10,8 @@
 local.properties
 .kotlin/
 *.hprof
-ANDROID-PORT-SPEC.md README.md
+*.md
+
+keystore.properties
+*.jks
+*.keystore

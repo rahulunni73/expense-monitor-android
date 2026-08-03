@@ -48,8 +48,13 @@ import com.lazycoder.expensemonitor.notifications.hasNotificationPermission
 import com.lazycoder.expensemonitor.ui.screens.settings.components.LeadTimePickerDialog
 import com.lazycoder.expensemonitor.ui.screens.settings.components.ReminderTimePickerDialog
 import com.lazycoder.expensemonitor.ui.theme.AppThemePreset
+import com.lazycoder.expensemonitor.ui.theme.DuskAccentLight
+import com.lazycoder.expensemonitor.ui.theme.LagoonAccent
 import com.lazycoder.expensemonitor.ui.theme.MidnightAccentLight
 import com.lazycoder.expensemonitor.ui.theme.NoirAccentLight
+import com.lazycoder.expensemonitor.ui.theme.OnyxAccentDark
+import com.lazycoder.expensemonitor.ui.theme.SageAccentLight
+import com.lazycoder.expensemonitor.ui.theme.SlateAccentLight
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -105,6 +110,41 @@ fun SettingsScreen(
                         swatch = NoirAccentLight,
                         selected = state.themePreset == AppThemePreset.NOIR,
                         onClick = { viewModel.onThemeSelected(AppThemePreset.NOIR) }
+                    )
+                    HorizontalDivider()
+                    ThemePresetRow(
+                        label = "Dusk",
+                        swatch = DuskAccentLight,
+                        selected = state.themePreset == AppThemePreset.DUSK,
+                        onClick = { viewModel.onThemeSelected(AppThemePreset.DUSK) }
+                    )
+                    HorizontalDivider()
+                    ThemePresetRow(
+                        label = "Slate",
+                        swatch = SlateAccentLight,
+                        selected = state.themePreset == AppThemePreset.SLATE,
+                        onClick = { viewModel.onThemeSelected(AppThemePreset.SLATE) }
+                    )
+                    HorizontalDivider()
+                    ThemePresetRow(
+                        label = "Sage",
+                        swatch = SageAccentLight,
+                        selected = state.themePreset == AppThemePreset.SAGE,
+                        onClick = { viewModel.onThemeSelected(AppThemePreset.SAGE) }
+                    )
+                    HorizontalDivider()
+                    ThemePresetRow(
+                        label = "Lagoon",
+                        swatch = LagoonAccent,
+                        selected = state.themePreset == AppThemePreset.LAGOON,
+                        onClick = { viewModel.onThemeSelected(AppThemePreset.LAGOON) }
+                    )
+                    HorizontalDivider()
+                    ThemePresetRow(
+                        label = "Onyx",
+                        swatch = OnyxAccentDark,
+                        selected = state.themePreset == AppThemePreset.ONYX,
+                        onClick = { viewModel.onThemeSelected(AppThemePreset.ONYX) }
                     )
                 }
             }

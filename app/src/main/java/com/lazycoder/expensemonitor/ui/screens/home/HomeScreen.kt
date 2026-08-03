@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -239,33 +240,46 @@ private fun EmiChitSummaryCard(state: HomeUiState, modifier: Modifier = Modifier
     }
 }
 
+// Replaces the old flat "Due" (red) / "Paid" (green) two-column layout — shown
+// side-by-side and equally bold, it read like a scoreboard/comparison at a glance rather
+// than what the two numbers actually are: this month's remaining obligation and this
+// month's already-paid amount. A progress bar directly answers "how much of this month's
+// EMI/chit burden is settled" instead of making the user do that subtraction themselves.
 @Composable
 private fun SummaryTypeRow(label: String, due: Double, paid: Double) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column(horizontalAlignment = Alignment.End) {
-                Text("Due", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(
-                    CurrencyFormatter.format(due),
-                    color = ExpenseRed,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text("Paid", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(
-                    CurrencyFormatter.format(paid),
-                    color = IncomeGreen,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
+    val total = due + paid
+    // No due and nothing paid this month (e.g. between due dates) reads as "all clear",
+    // not "0% paid" — an empty red-looking bar there would be misleading.
+    val fraction = if (total > 0) (paid / total).toFloat().coerceIn(0f, 1f) else 1f
+
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(label, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                "${CurrencyFormatter.format(paid)} of ${CurrencyFormatter.format(total)} paid",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        LinearProgressIndicator(
+            progress = { fraction },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 6.dp),
+            color = IncomeGreen,
+            trackColor = MaterialTheme.colorScheme.surfaceVariant
+        )
+        if (due > 0) {
+            Text(
+                "${CurrencyFormatter.format(due)} due",
+                style = MaterialTheme.typography.labelSmall,
+                color = ExpenseRed,
+                modifier = Modifier.padding(top = 4.dp)
+            )
         }
     }
 }

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark-mode override of the OS's pre-process "starting window" icon appearance —
+         see values/themes.xml for why this is declared statically rather than at
+         runtime. A style with the same name in a night-qualified folder fully replaces
+         the base definition (not a per-attribute patch), so the whole style is repeated
+         here with only windowLightStatusBar/windowLightNavigationBar flipped. -->
+    <style name="Theme.App.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="postSplashScreenTheme">@style/Theme.MyApplication</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+</resources>

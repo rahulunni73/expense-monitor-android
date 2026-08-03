@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -60,6 +60,13 @@ fun LockScreen(viewModel: LockScreenViewModel = hiltViewModel()) {
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     viewModel.markUnlocked()
+                }
+
+                // Any failure/cancel/timeout falls through to PIN automatically — the
+                // screen behind the prompt otherwise looked confusingly inert, since
+                // nothing indicated the attempt had ended.
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    showPinEntry = true
                 }
             }
         )
@@ -110,6 +117,12 @@ fun LockScreen(viewModel: LockScreenViewModel = hiltViewModel()) {
                         },
                         onBackspace = { if (enteredPin.isNotEmpty()) enteredPin = enteredPin.dropLast(1) }
                     )
+                    if (biometricAvailable) {
+                        TextButton(
+                            onClick = { showPinEntry = false },
+                            modifier = Modifier.padding(top = 16.dp)
+                        ) { Text("Use Biometrics Instead") }
+                    }
                 }
             } else {
                 Column(
@@ -119,17 +132,23 @@ fun LockScreen(viewModel: LockScreenViewModel = hiltViewModel()) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Icon(Icons.Filled.Lock, contentDescription = null, modifier = Modifier.size(48.dp))
+                    Icon(Icons.Filled.Fingerprint, contentDescription = null, modifier = Modifier.size(48.dp))
                     Text(
-                        "ExpenseMonitor is locked",
+                        "Unlock ExpenseMonitor",
                         style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.padding(top = 16.dp, bottom = 32.dp)
+                        modifier = Modifier.padding(top = 16.dp, bottom = 4.dp)
+                    )
+                    Text(
+                        "Use your fingerprint or face to continue",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 32.dp)
                     )
                     Button(
                         onClick = { biometricPrompt.authenticate(promptInfo) },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Try Again") }
-                    TextButton(onClick = { showPinEntry = true }) { Text("Enter PIN Instead") }
+                    ) { Text("Unlock with Biometrics") }
+                    TextButton(onClick = { showPinEntry = true }) { Text("Use PIN Instead") }
                 }
             }
         }

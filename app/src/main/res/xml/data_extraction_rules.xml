@@ -5,15 +5,13 @@
 -->
 <data-extraction-rules>
     <cloud-backup>
-        <!-- TODO: Use <include> and <exclude> to control what is backed up.
-        <include .../>
-        <exclude .../>
-        -->
+        <!-- The App Lock PIN's EncryptedSharedPreferences file — its key is Android
+             Keystore-bound (won't decrypt after a cross-device or post-factory-reset
+             restore anyway), but excluding it explicitly is standard defense-in-depth
+             for anything credential-adjacent. -->
+        <exclude domain="sharedpref" path="app_lock_secure_prefs.xml" />
     </cloud-backup>
-    <!--
     <device-transfer>
-        <include .../>
-        <exclude .../>
+        <exclude domain="sharedpref" path="app_lock_secure_prefs.xml" />
     </device-transfer>
-    -->
 </data-extraction-rules>
