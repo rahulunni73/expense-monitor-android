@@ -33,10 +33,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.lazycoder.expensemonitor.data.local.entity.CategoryType
 import com.lazycoder.expensemonitor.ui.components.MonthYearPickerDialog
 import com.lazycoder.expensemonitor.ui.screens.transactions.TransactionsViewModel
+import com.lazycoder.expensemonitor.ui.theme.ExpenseRed
 import java.util.Calendar
+import kotlin.math.abs
 
 private val weekdayLabels = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
 private val monthYearShortNames = listOf(
@@ -50,7 +54,17 @@ fun CalendarScreen(
     onDaySelected: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
+    val monthTransactions by viewModel.monthTransactions.collectAsState()
     var showMonthYearPicker by remember { mutableStateOf(false) }
+
+    // Day-of-month -> that day's total expense, for the day-wise total shown in each grid
+    // cell. Independent of any day currently selected/filtered in the shared ViewModel.
+    val dailyExpenseTotals = remember(monthTransactions) {
+        monthTransactions
+            .filter { it.type == CategoryType.EXPENSE }
+            .groupBy { Calendar.getInstance().apply { time = it.date }.get(Calendar.DAY_OF_MONTH) }
+            .mapValues { (_, transactions) -> transactions.sumOf { it.amount } }
+    }
 
     Scaffold { innerPadding ->
         Column(
@@ -119,10 +133,11 @@ fun CalendarScreen(
                     .fillMaxWidth()
                     .padding(4.dp)
             ) {
-                items(leadingBlanks) { Box(modifier = Modifier.aspectRatio(1f)) }
+                items(leadingBlanks) { Box(modifier = Modifier.aspectRatio(0.8f)) }
                 items(daysInMonth) { index ->
                     val day = index + 1
                     val selected = state.selectedDay == day
+                    val dayExpense = dailyExpenseTotals[day]
                     Surface(
                         shape = RoundedCornerShape(8.dp),
                         color = if (selected) {
@@ -131,14 +146,20 @@ fun CalendarScreen(
                             MaterialTheme.colorScheme.surfaceVariant
                         },
                         modifier = Modifier
-                            .aspectRatio(1f)
+                            // Relaxed from a 1:1 square to fit the day-wise total as a
+                            // second line without cramming the text.
+                            .aspectRatio(0.8f)
                             .padding(2.dp)
                             .clickable {
                                 viewModel.onDaySelected(day)
                                 onDaySelected()
                             }
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
+                        Column(
+                            modifier = Modifier.fillMaxSize(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
                             Text(
                                 text = day.toString(),
                                 color = if (selected) {
@@ -147,6 +168,15 @@ fun CalendarScreen(
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 }
                             )
+                            if (dayExpense != null && dayExpense > 0) {
+                                Text(
+                                    text = formatCompactAmount(dayExpense),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (selected) MaterialTheme.colorScheme.onPrimary else ExpenseRed,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }
@@ -164,5 +194,16 @@ fun CalendarScreen(
                 showMonthYearPicker = false
             }
         )
+    }
+}
+
+/** Compact ₹ notation for a tiny calendar cell — full CurrencyFormatter output (e.g.
+ * "₹1,234.00") doesn't fit here, so this drops decimals and abbreviates thousands/lakhs. */
+private fun formatCompactAmount(amount: Double): String {
+    val value = abs(amount)
+    return when {
+        value >= 100_000 -> "₹${"%.1f".format(value / 100_000)}L"
+        value >= 1_000 -> "₹${"%.1f".format(value / 1_000)}k"
+        else -> "₹${value.toInt()}"
     }
 }

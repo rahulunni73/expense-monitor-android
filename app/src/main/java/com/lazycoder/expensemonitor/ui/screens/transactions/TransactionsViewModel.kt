@@ -75,6 +75,22 @@ class TransactionsViewModel @Inject constructor(
     val allCategories: StateFlow<List<Category>> = categoryRepository.observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** The selected month's transactions, independent of `_selectedDay` — unlike
+     * `periodFilteredTransactions`/`uiState.transactions`, this never narrows to a single
+     * day, so CalendarScreen can group it by day to show a day-wise total per cell. Also
+     * ignores search/type/category filters, since the calendar should reflect the whole
+     * month's real activity, not whatever's currently being browsed/filtered. */
+    val monthTransactions: StateFlow<List<Transaction>> = combine(
+        transactionRepository.observeAll(),
+        _selectedMonth,
+        _selectedYear
+    ) { transactions, month, year ->
+        transactions.filter { transaction ->
+            val calendar = Calendar.getInstance().apply { time = transaction.date }
+            calendar.get(Calendar.MONTH) == month && calendar.get(Calendar.YEAR) == year
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     private val periodFilteredTransactions: Flow<List<Transaction>> = combine(
         transactionRepository.observeAll(),
         _selectedMonth,
