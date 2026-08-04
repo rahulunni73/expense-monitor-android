@@ -31,11 +31,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.lazycoder.expensemonitor.ui.components.CancelHeader
 import com.lazycoder.expensemonitor.ui.components.LabeledInputField
+import com.lazycoder.expensemonitor.util.CurrencyFormatter
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -77,6 +79,14 @@ fun AddEditChitFundScreen(
                     value = state.organizer,
                     onValueChange = viewModel::onOrganizerChanged,
                     placeholder = "e.g. Shriram Chits"
+                )
+                LabeledInputField(
+                    label = "Agent/Organizer Commission (optional)",
+                    value = state.commissionAmount,
+                    onValueChange = viewModel::onCommissionAmountChanged,
+                    placeholder = "0",
+                    leadingText = "₹",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
                 LabeledInputField(
                     label = "Monthly Contribution",
@@ -140,13 +150,31 @@ fun AddEditChitFundScreen(
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                         )
                         LabeledInputField(
-                            label = "Payout Amount",
-                            value = state.payoutAmount,
-                            onValueChange = viewModel::onPayoutAmountChanged,
+                            label = "Discount/Bid Amount",
+                            value = state.discountBidAmount,
+                            onValueChange = viewModel::onDiscountBidAmountChanged,
                             placeholder = "0",
                             leadingText = "₹",
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                         )
+                        // Read-only — Chit Value minus Discount/Bid Amount minus
+                        // Commission, computed live so it can never drift from the
+                        // numbers actually entered above.
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp))
+                                .padding(16.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Prize Money (Net Payout)", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                CurrencyFormatter.format(state.computedPayoutAmount),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
 

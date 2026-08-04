@@ -21,10 +21,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
@@ -86,7 +88,12 @@ fun TransactionsScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            TransactionsHeader(onOpenCalendar = onOpenCalendar, onOpenSearch = onOpenSearch)
+            TransactionsHeader(
+                state = state,
+                onOpenCalendar = onOpenCalendar,
+                onOpenSearch = onOpenSearch,
+                onClearDayFilter = viewModel::clearDayFilter
+            )
             MonthSummaryRow(state = state, onMonthSelected = viewModel::onMonthSelected)
 
             if (state.transactions.isEmpty()) {
@@ -99,7 +106,12 @@ fun TransactionsScreen(
                 LazyColumn {
                     grouped.forEach { (dayKey, transactionsForDay) ->
                         stickyHeader(key = dayKey) {
-                            DateSectionHeader(label = dayLabelFor(transactionsForDay.first().date))
+                            DateSectionHeader(
+                                label = dayLabelFor(transactionsForDay.first().date),
+                                expenseTotal = transactionsForDay
+                                    .filter { it.type == CategoryType.EXPENSE }
+                                    .sumOf { it.amount }
+                            )
                         }
                         items(transactionsForDay, key = { it.id }) { transaction ->
                             TransactionRow(
@@ -115,7 +127,12 @@ fun TransactionsScreen(
 }
 
 @Composable
-private fun TransactionsHeader(onOpenCalendar: () -> Unit, onOpenSearch: () -> Unit) {
+private fun TransactionsHeader(
+    state: TransactionsUiState,
+    onOpenCalendar: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onClearDayFilter: () -> Unit
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -125,6 +142,37 @@ private fun TransactionsHeader(onOpenCalendar: () -> Unit, onOpenSearch: () -> U
     ) {
         Text("Transactions", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Row(verticalAlignment = Alignment.CenterVertically) {
+            // Only shown once a day is selected — the only way back to the whole month
+            // otherwise was reopening the month/year picker or navigating to Calendar.
+            // Kept away from the big date label below so it never crowds that text.
+            if (state.selectedDay != null) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier
+                        .padding(end = 8.dp)
+                        .clickable(onClick = onClearDayFilter)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            state.headerLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Icon(
+                            Icons.Filled.Close,
+                            contentDescription = "Clear day filter",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .padding(start = 4.dp)
+                                .size(14.dp)
+                        )
+                    }
+                }
+            }
             IconButton(onClick = onOpenSearch) {
                 Icon(Icons.Filled.Search,tint = MaterialTheme.colorScheme.primary, contentDescription = "Search")
             }
@@ -166,17 +214,17 @@ private fun MonthSummaryRow(state: TransactionsUiState, onMonthSelected: (Int, I
             }
         }
 
-        Box(
+        Row(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
-            contentAlignment = Alignment.Center
+            horizontalArrangement = Arrangement.SpaceEvenly
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SummaryStat(label = "Expense", amount = state.totalExpense, color = ExpenseRed)
-                Spacer(modifier = Modifier.width(40.dp))
-                SummaryStat(label = "Income", amount = state.totalIncome, color = IncomeGreen)
-            }
+            // Weighted, not content-sized — otherwise a wide amount (e.g. 6+ digits)
+            // starves whichever stat renders second of horizontal space and wraps onto
+            // a second line instead of staying level with its sibling.
+            SummaryStat(label = "Expense", amount = state.totalExpense, color = ExpenseRed, modifier = Modifier.weight(1f))
+            SummaryStat(label = "Income", amount = state.totalIncome, color = IncomeGreen, modifier = Modifier.weight(1f))
         }
     }
 
@@ -194,14 +242,16 @@ private fun MonthSummaryRow(state: TransactionsUiState, onMonthSelected: (Int, I
 }
 
 @Composable
-private fun SummaryStat(label: String, amount: Double, color: Color) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+private fun SummaryStat(label: String, amount: Double, color: Color, modifier: Modifier = Modifier) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(
             text = CurrencyFormatter.format(amount),
             style = MaterialTheme.typography.headlineSmall,
             color = color,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -261,17 +311,33 @@ private fun dayLabelFor(date: Date): String = when (dayKeyFor(date)) {
 }
 
 @Composable
-private fun DateSectionHeader(label: String) {
-    Text(
-        text = label,
-        style = MaterialTheme.typography.labelLarge,
-        fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+private fun DateSectionHeader(label: String, expenseTotal: Double) {
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.background)
-            .padding(horizontal = 20.dp, vertical = 8.dp)
-    )
+            .padding(horizontal = 20.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        // Expense-only, matching Home's "Spent Today" and Calendar's day-wise totals —
+        // only shown when the day actually has an expense, same "no misleading zero"
+        // reasoning as elsewhere in this app.
+        if (expenseTotal > 0) {
+            Text(
+                text = CurrencyFormatter.format(expenseTotal),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = ExpenseRed
+            )
+        }
+    }
 }
 
 @Composable

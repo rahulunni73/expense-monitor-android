@@ -21,20 +21,33 @@ data class AddEditChitFundUiState(
     val isEditMode: Boolean = false,
     val name: String = "",
     val organizer: String = "",
+    val commissionAmount: String = "",
     val monthlyContribution: String = "",
     val chitValue: String = "",
     val numberOfMonths: String = "",
     val startDate: Date = Date(),
     val hasPayout: Boolean = false,
     val payoutMonth: String = "",
-    val payoutAmount: String = ""
+    val discountBidAmount: String = ""
 ) {
     val canSave: Boolean
         get() = name.isNotBlank() &&
             (monthlyContribution.toDoubleOrNull() ?: 0.0) > 0 &&
             (chitValue.toDoubleOrNull() ?: 0.0) > 0 &&
             (numberOfMonths.toIntOrNull() ?: 0) > 0 &&
-            (!hasPayout || ((payoutMonth.toIntOrNull() ?: 0) > 0 && (payoutAmount.toDoubleOrNull() ?: 0.0) > 0))
+            (!hasPayout || (payoutMonth.toIntOrNull() ?: 0) > 0)
+
+    /** Chit Value minus the winning auction Discount/Bid Amount minus the fixed
+     * Foreman/Agent Commission — the actual amount paid out, computed here rather than
+     * manually typed so it can never drift from the numbers behind it. Clamped at 0 in
+     * case discount + commission are mistakenly entered larger than the chit value. */
+    val computedPayoutAmount: Double
+        get() {
+            val chit = chitValue.toDoubleOrNull() ?: 0.0
+            val discount = discountBidAmount.toDoubleOrNull() ?: 0.0
+            val commission = commissionAmount.toDoubleOrNull() ?: 0.0
+            return (chit - discount - commission).coerceAtLeast(0.0)
+        }
 }
 
 @HiltViewModel
@@ -58,13 +71,14 @@ class AddEditChitFundViewModel @Inject constructor(
                     it.copy(
                         name = existing.name,
                         organizer = existing.organizer ?: "",
+                        commissionAmount = existing.commissionAmount?.let(::formatAmount) ?: "",
                         monthlyContribution = formatAmount(existing.monthlyContribution),
                         chitValue = formatAmount(existing.chitValue),
                         numberOfMonths = existing.numberOfMonths.toString(),
                         startDate = existing.startDate,
                         hasPayout = existing.payoutMonth != null,
                         payoutMonth = existing.payoutMonth?.toString() ?: "",
-                        payoutAmount = existing.payoutAmount?.let(::formatAmount) ?: ""
+                        discountBidAmount = existing.discountBidAmount?.let(::formatAmount) ?: ""
                     )
                 }
             }
@@ -77,6 +91,10 @@ class AddEditChitFundViewModel @Inject constructor(
 
     fun onOrganizerChanged(organizer: String) {
         _uiState.update { it.copy(organizer = organizer) }
+    }
+
+    fun onCommissionAmountChanged(value: String) {
+        _uiState.update { it.copy(commissionAmount = value.filterToAmount()) }
     }
 
     fun onMonthlyContributionChanged(value: String) {
@@ -103,8 +121,8 @@ class AddEditChitFundViewModel @Inject constructor(
         _uiState.update { it.copy(payoutMonth = value.filter { char -> char.isDigit() }) }
     }
 
-    fun onPayoutAmountChanged(value: String) {
-        _uiState.update { it.copy(payoutAmount = value.filterToAmount()) }
+    fun onDiscountBidAmountChanged(value: String) {
+        _uiState.update { it.copy(discountBidAmount = value.filterToAmount()) }
     }
 
     fun save(onSaved: () -> Unit) {
@@ -122,12 +140,14 @@ class AddEditChitFundViewModel @Inject constructor(
             val updated = base.copy(
                 name = state.name.trim(),
                 organizer = state.organizer.trim().ifBlank { null },
+                commissionAmount = state.commissionAmount.toDoubleOrNull(),
                 monthlyContribution = state.monthlyContribution.toDoubleOrNull() ?: 0.0,
                 chitValue = state.chitValue.toDoubleOrNull() ?: 0.0,
                 numberOfMonths = state.numberOfMonths.toIntOrNull() ?: 0,
                 startDate = state.startDate,
                 payoutMonth = if (state.hasPayout) state.payoutMonth.toIntOrNull() else null,
-                payoutAmount = if (state.hasPayout) state.payoutAmount.toDoubleOrNull() else null
+                discountBidAmount = if (state.hasPayout) state.discountBidAmount.toDoubleOrNull() else null,
+                payoutAmount = if (state.hasPayout) state.computedPayoutAmount else null
             )
             if (originalChitFund != null) chitFundRepository.update(updated) else chitFundRepository.add(updated)
             onSaved()

@@ -28,7 +28,9 @@ import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -67,6 +69,7 @@ import com.lazycoder.expensemonitor.data.local.entity.CategoryType
 import com.lazycoder.expensemonitor.ui.components.CategoryIconChip
 import com.lazycoder.expensemonitor.ui.components.CategoryPickerDialog
 import com.lazycoder.expensemonitor.ui.components.VoiceCaptureDialog
+import com.lazycoder.expensemonitor.ui.theme.ExpenseRed
 import com.lazycoder.expensemonitor.voice.hasRecordAudioPermission
 import com.lazycoder.expensemonitor.voice.rememberVoiceRecognizerState
 import java.text.SimpleDateFormat
@@ -85,6 +88,7 @@ fun AddEditTransactionScreen(
     var showDatePicker by remember { mutableStateOf(false) }
     var showAddCategoryDialog by remember { mutableStateOf(false) }
     var showVoiceDialog by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
     val voiceRecognizerState = rememberVoiceRecognizerState()
@@ -112,7 +116,11 @@ fun AddEditTransactionScreen(
                     }
                 },
                 actions = {
-                    if (!state.isEditMode) {
+                    if (state.isEditMode) {
+                        IconButton(onClick = { showDeleteConfirm = true }) {
+                            Icon(Icons.Filled.Delete, contentDescription = "Delete transaction", tint = ExpenseRed)
+                        }
+                    } else {
                         IconButton(onClick = {
                             if (hasRecordAudioPermission(context)) {
                                 startVoiceCapture()
@@ -256,6 +264,23 @@ fun AddEditTransactionScreen(
             onStop = { voiceRecognizerState.stop() },
             onRetry = { startVoiceCapture() },
             onDismiss = { showVoiceDialog = false }
+        )
+    }
+
+    if (showDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            title = { Text("Delete this transaction?") },
+            text = { Text("This can't be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDeleteConfirm = false
+                    viewModel.deleteTransaction(onDeleted = onBack)
+                }) { Text("Delete", color = ExpenseRed) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirm = false }) { Text("Cancel") }
+            }
         )
     }
 }

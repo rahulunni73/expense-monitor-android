@@ -39,7 +39,8 @@ data class HomeUiState(
     val netBalance: Double = 0.0,
     val totalIncome: Double = 0.0,
     val totalExpense: Double = 0.0,
-    val recentTransactions: List<Transaction> = emptyList(),
+    val spentToday: Double = 0.0,
+    val spentTodayCount: Int = 0,
     val hasLoans: Boolean = false,
     val hasCreditCards: Boolean = false,
     val hasChitFunds: Boolean = false,
@@ -119,6 +120,17 @@ class HomeViewModel @Inject constructor(
         val totalIncome = currentMonthTransactions.filter { it.type == CategoryType.INCOME }.sumOf { it.amount }
         val totalExpense = currentMonthTransactions.filter { it.type == CategoryType.EXPENSE }.sumOf { it.amount }
 
+        // Expense-only, matching Calendar's day-wise totals — the real current calendar
+        // day, independent of currentMonth above (which is a full-month range).
+        val today = Calendar.getInstance()
+        val todayExpenseTransactions = transactions.filter {
+            it.type == CategoryType.EXPENSE &&
+                Calendar.getInstance().apply { time = it.date }.let { c ->
+                    c.get(Calendar.DAY_OF_YEAR) == today.get(Calendar.DAY_OF_YEAR) &&
+                        c.get(Calendar.YEAR) == today.get(Calendar.YEAR)
+                }
+        }
+
         val plainLoans = loans.filter { it.type == LoanType.LOAN }
         val creditCards = loans.filter { it.type == LoanType.CREDIT_CARD }
         val unsettledDebts = debts.filterNot { it.isSettled }
@@ -148,10 +160,8 @@ class HomeViewModel @Inject constructor(
             netBalance = totalIncome - totalExpense,
             totalIncome = totalIncome,
             totalExpense = totalExpense,
-            // Also scoped to the current month, same reasoning — a backdated loan/EMI
-            // setup transaction from a past month shouldn't surface here; it still
-            // shows up correctly under its own actual month in Transactions/Calendar.
-            recentTransactions = currentMonthTransactions.sortedByDescending { it.date }.take(5),
+            spentToday = todayExpenseTransactions.sumOf { it.amount },
+            spentTodayCount = todayExpenseTransactions.size,
             hasLoans = plainLoans.isNotEmpty(),
             hasCreditCards = creditCards.isNotEmpty(),
             hasChitFunds = chitFunds.isNotEmpty(),

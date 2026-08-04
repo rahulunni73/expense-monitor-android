@@ -44,6 +44,7 @@ import com.lazycoder.expensemonitor.domain.InstallmentStatus
 import com.lazycoder.expensemonitor.ui.components.CancelHeader
 import com.lazycoder.expensemonitor.ui.components.OverdueConfirmationDialog
 import com.lazycoder.expensemonitor.ui.theme.ExpenseRed
+import com.lazycoder.expensemonitor.ui.theme.IncomeGreen
 import com.lazycoder.expensemonitor.util.CurrencyFormatter
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -232,6 +233,21 @@ private fun DetailsCard(state: ChitFundDetailUiState) {
             DetailRow("Chit Value", CurrencyFormatter.format(state.chitValue))
             DetailRow("Total Payable", CurrencyFormatter.format(state.totalPayable))
             DetailRow("Payout Received", if (state.hasReceivedPayout) "Yes" else "No")
+            // Falls back gracefully for chit funds saved before this breakdown existed —
+            // discountBidAmount/commissionAmount are null there, so only the plain
+            // Payout Amount they already had shows, nothing new appears unset.
+            if (state.hasReceivedPayout) {
+                state.chitFund?.payoutMonth?.let { DetailRow("Payout Month", "Month $it") }
+                state.chitFund?.discountBidAmount?.let {
+                    DetailRow("Discount/Bid Amount", CurrencyFormatter.format(it))
+                }
+                state.chitFund?.commissionAmount?.let {
+                    DetailRow("Agent/Organizer Commission", CurrencyFormatter.format(it))
+                }
+                state.chitFund?.payoutAmount?.let {
+                    DetailRow("Prize Money (Net Payout)", CurrencyFormatter.format(it), valueColor = IncomeGreen)
+                }
+            }
             if (state.totalPenalties > 0) {
                 DetailRow("Total Penalties", CurrencyFormatter.format(state.totalPenalties), valueColor = ExpenseRed)
             }

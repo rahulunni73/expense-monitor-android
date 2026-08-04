@@ -20,6 +20,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import java.util.Calendar
 import com.lazycoder.expensemonitor.ui.screens.debts.DebtsScreen
 import com.lazycoder.expensemonitor.ui.screens.emi.EmiScreen
 import com.lazycoder.expensemonitor.ui.screens.home.HomeScreen
@@ -98,7 +99,15 @@ fun MainTabsScreen(
         ) {
             composable<AppDestination.Home> {
                 HomeScreen(
-                    onViewAllTransactions = {
+                    onSpentTodayClick = {
+                        // transactionsViewModel is long-lived (scoped to the MainTabs
+                        // backstack entry) and its month/year could be stale if the user
+                        // browsed to a different period elsewhere before returning to
+                        // Home — explicitly reset to the real current month/day rather
+                        // than assuming the ViewModel's initial values still hold.
+                        val today = Calendar.getInstance()
+                        transactionsViewModel.onMonthSelected(today.get(Calendar.MONTH), today.get(Calendar.YEAR))
+                        transactionsViewModel.onDaySelected(today.get(Calendar.DAY_OF_MONTH))
                         navController.navigate(AppDestination.Transactions) {
                             popUpTo(navController.graph.findStartDestination().id) {
                                 saveState = true

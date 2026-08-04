@@ -20,3 +20,14 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
         db.execSQL("ALTER TABLE categories ADD COLUMN description TEXT DEFAULT NULL")
     }
 }
+
+/** Adds ChitFund.commissionAmount (flat foreman/agent commission, fixed at chit
+ * creation) and ChitFund.discountBidAmount (the winning auction bid recorded alongside a
+ * payout) — together with chitValue they let the app compute the net payout amount
+ * (chitValue - discountBidAmount - commissionAmount) instead of it being manually typed. */
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE chit_funds ADD COLUMN commissionAmount REAL DEFAULT NULL")
+        db.execSQL("ALTER TABLE chit_funds ADD COLUMN discountBidAmount REAL DEFAULT NULL")
+    }
+}

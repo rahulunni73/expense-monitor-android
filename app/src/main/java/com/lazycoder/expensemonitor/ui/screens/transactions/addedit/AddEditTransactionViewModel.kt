@@ -194,23 +194,36 @@ class AddEditTransactionViewModel @Inject constructor(
         }
     }
 
+    fun deleteTransaction(onDeleted: () -> Unit) {
+        val id = transactionId ?: return
+        viewModelScope.launch {
+            val existing = transactionRepository.fetchAll().firstOrNull { it.id == id } ?: return@launch
+            transactionRepository.delete(existing)
+            onDeleted()
+        }
+    }
+
     fun save(onSaved: () -> Unit) {
         val state = _uiState.value
         val category = state.selectedCategory ?: return
         if (!state.canSave) return
+        // Capitalizes only the first letter, leaving the rest of what the user typed
+        // untouched — keeps the Transactions list consistent regardless of whether the
+        // user happened to type in lowercase, without imposing Title Case on every word.
+        val note = state.note.replaceFirstChar { it.uppercaseChar() }
         viewModelScope.launch {
             if (transactionId != null) {
                 val existing = transactionRepository.fetchAll().firstOrNull { it.id == transactionId }
                 val updated = (existing ?: Transaction(
                     id = transactionId,
-                    title = state.note,
+                    title = note,
                     amount = state.amount,
                     category = category.name,
                     type = state.type,
                     date = state.date,
                     categoryIcon = category.icon
                 )).copy(
-                    title = state.note,
+                    title = note,
                     amount = state.amount,
                     category = category.name,
                     type = state.type,
@@ -223,7 +236,7 @@ class AddEditTransactionViewModel @Inject constructor(
                 transactionRepository.add(
                     Transaction(
                         id = UUID.randomUUID().toString(),
-                        title = state.note,
+                        title = note,
                         amount = state.amount,
                         category = category.name,
                         type = state.type,

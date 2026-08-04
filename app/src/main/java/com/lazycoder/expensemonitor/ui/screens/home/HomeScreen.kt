@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Card
@@ -31,7 +32,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -42,19 +42,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.lazycoder.expensemonitor.data.local.entity.CategoryType
-import com.lazycoder.expensemonitor.data.local.entity.Transaction
-import com.lazycoder.expensemonitor.ui.components.CategoryIconBadge
 import com.lazycoder.expensemonitor.ui.theme.ExpenseRed
 import com.lazycoder.expensemonitor.ui.theme.IncomeGreen
 import com.lazycoder.expensemonitor.util.CurrencyFormatter
 
 @Composable
 fun HomeScreen(
-    onViewAllTransactions: () -> Unit,
+    onSpentTodayClick: () -> Unit,
     onOpenReports: () -> Unit,
     onOpenProfile: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel()
@@ -87,6 +83,13 @@ fun HomeScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 8.dp)
             )
+            SpentTodayCard(
+                state = state,
+                onClick = onSpentTodayClick,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 8.dp)
+            )
             EmiChitSummaryCard(
                 state = state,
                 modifier = Modifier
@@ -95,13 +98,6 @@ fun HomeScreen(
             )
             DebtsSummaryCard(
                 state = state,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 8.dp)
-            )
-            RecentTransactionsCard(
-                transactions = state.recentTransactions,
-                onViewAll = onViewAllTransactions,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 8.dp)
@@ -308,81 +304,45 @@ private fun DebtsSummaryCard(state: HomeUiState, modifier: Modifier = Modifier) 
     }
 }
 
+/** Replaces the old Recent Transactions list — answers "how much have I spent today"
+ * at a glance without navigating anywhere. Tapping the whole card (not a separate
+ * button) opens Transactions already filtered to today, per the same "spent today" scope
+ * this card summarizes. Expense-only, matching Calendar's day-wise totals. */
 @Composable
-private fun RecentTransactionsCard(
-    transactions: List<Transaction>,
-    onViewAll: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Card(modifier = modifier) {
-        Column(modifier = Modifier.padding(vertical = 12.dp)) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    "Recent Transactions",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                TextButton(onClick = onViewAll) { Text("View All") }
-            }
-            if (transactions.isEmpty()) {
-                Text(
-                    "No transactions yet",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)
-                )
-            } else {
-                transactions.forEach { transaction ->
-                    HomeTransactionRow(transaction)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun HomeTransactionRow(transaction: Transaction) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+private fun SpentTodayCard(state: HomeUiState, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Card(modifier = modifier.clickable(onClick = onClick)) {
         Row(
-            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .weight(1f)
-                .padding(end = 12.dp)
+                .fillMaxWidth()
+                .padding(20.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            CategoryIconBadge(icon = transaction.categoryIcon)
-            Column(modifier = Modifier.padding(start = 12.dp)) {
+            Column {
+                Text("Spent Today", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(
-                    transaction.title.ifBlank { transaction.category },
-                    style = MaterialTheme.typography.bodyLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    transaction.category,
+                    text = if (state.spentTodayCount > 0) {
+                        "${state.spentTodayCount} transaction${if (state.spentTodayCount == 1) "" else "s"}"
+                    } else {
+                        "No expenses yet today"
+                    },
                     style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = CurrencyFormatter.format(state.spentToday),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = ExpenseRed
+                )
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
-        val amountColor = if (transaction.type == CategoryType.INCOME) IncomeGreen else ExpenseRed
-        Text(
-            text = CurrencyFormatter.format(transaction.amount),
-            color = amountColor,
-            style = MaterialTheme.typography.bodyLarge,
-            maxLines = 1
-        )
     }
 }

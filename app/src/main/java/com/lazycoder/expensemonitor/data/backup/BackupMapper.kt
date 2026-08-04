@@ -117,7 +117,9 @@ fun ChitFund.toBackup(): ChitFundBackup = ChitFundBackup(
     payoutMonth = payoutMonth,
     payoutAmount = payoutAmount,
     penalties = penalties,
-    note = note
+    note = note,
+    commissionAmount = commissionAmount,
+    discountBidAmount = discountBidAmount
 )
 
 fun ChitFundBackup.toEntity(): ChitFund = ChitFund(
@@ -132,7 +134,9 @@ fun ChitFundBackup.toEntity(): ChitFund = ChitFund(
     payoutMonth = payoutMonth,
     payoutAmount = payoutAmount,
     penalties = penalties,
-    note = note
+    note = note,
+    commissionAmount = commissionAmount,
+    discountBidAmount = discountBidAmount
 )
 
 fun Debt.toBackup(): DebtBackup = DebtBackup(

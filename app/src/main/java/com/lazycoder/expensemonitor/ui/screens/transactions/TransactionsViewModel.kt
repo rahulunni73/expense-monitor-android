@@ -47,7 +47,7 @@ data class TransactionsUiState(
 
 @HiltViewModel
 class TransactionsViewModel @Inject constructor(
-    transactionRepository: TransactionRepository,
+    private val transactionRepository: TransactionRepository,
     categoryRepository: CategoryRepository
 ) : ViewModel() {
 
@@ -146,6 +146,14 @@ class TransactionsViewModel @Inject constructor(
 
     fun onDaySelected(day: Int) {
         _selectedDay.value = day
+    }
+
+    /** Resets back to viewing the whole month — the only way to get back to that state
+     * once a day is selected was previously to reopen the month/year picker (which
+     * resets the day as a side effect) or navigate away to Calendar; this gives the
+     * header's own "x" a direct path with no dialog. */
+    fun clearDayFilter() {
+        _selectedDay.value = null
     }
 
     /** Call when the user opens SearchScreen, so the draft category selection starts

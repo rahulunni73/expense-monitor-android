@@ -72,7 +72,9 @@ data class ChitFundBackup(
     val payoutMonth: Int? = null,
     val payoutAmount: Double? = null,
     val penalties: List<InstallmentPenalty> = emptyList(),
-    val note: String? = null
+    val note: String? = null,
+    val commissionAmount: Double? = null,
+    val discountBidAmount: Double? = null
 )
 
 @Serializable

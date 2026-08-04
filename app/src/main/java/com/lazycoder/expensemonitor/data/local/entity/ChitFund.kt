@@ -17,5 +17,7 @@ data class ChitFund(
     val payoutMonth: Int? = null,
     val payoutAmount: Double? = null,
     val penalties: List<InstallmentPenalty> = emptyList(),
-    val note: String? = null
+    val note: String? = null,
+    val commissionAmount: Double? = null,    // flat foreman/agent commission, fixed at chit creation
+    val discountBidAmount: Double? = null    // the winning auction bid/discount for the recorded payout month
 )
