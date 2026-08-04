@@ -20,4 +20,7 @@ object PreferenceKeys {
 
     val DISPLAY_NAME = stringPreferencesKey("display_name")
     val BUDGET_PERIOD = stringPreferencesKey("budget_period")
+
+    val HAS_MIGRATED_CATEGORY_TAXONOMY_V1 = booleanPreferencesKey("has_migrated_category_taxonomy_v1")
+    val HAS_REMOVED_STAFF_SALARIES_CATEGORY_V1 = booleanPreferencesKey("has_removed_staff_salaries_category_v1")
 }

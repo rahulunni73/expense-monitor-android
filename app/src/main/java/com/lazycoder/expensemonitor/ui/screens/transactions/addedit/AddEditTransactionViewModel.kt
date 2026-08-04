@@ -177,7 +177,7 @@ class AddEditTransactionViewModel @Inject constructor(
         }
     }
 
-    fun onCreateCategory(name: String, icon: String) {
+    fun onCreateCategory(name: String, icon: String, description: String? = null) {
         val trimmedName = name.trim()
         if (trimmedName.isEmpty()) return
         val newCategory = Category(
@@ -185,7 +185,8 @@ class AddEditTransactionViewModel @Inject constructor(
             name = trimmedName,
             icon = icon,
             type = _uiState.value.type,
-            isSystemDefined = false
+            isSystemDefined = false,
+            description = description
         )
         viewModelScope.launch {
             categoryRepository.add(newCategory)

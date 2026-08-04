@@ -11,5 +11,6 @@ data class Category(
     val icon: String,// icon identifier (see §11 icon mapping)
     val type: CategoryType,
     val isSystemDefined: Boolean = false, // seeded defaults are protected from edit/delete
-    val budgetAmount: Double? = null      // null = no budget set for this category
+    val budgetAmount: Double? = null,     // null = no budget set for this category
+    val description: String? = null       // user-entered note on what this category is for
 )

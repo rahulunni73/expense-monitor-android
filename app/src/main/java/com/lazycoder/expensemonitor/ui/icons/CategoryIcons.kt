@@ -10,16 +10,21 @@ import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.Eco
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Flight
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Laptop
 import androidx.compose.material.icons.filled.LocalCafe
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.ShoppingBag
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.Work
 import androidx.compose.ui.graphics.vector.ImageVector
 
@@ -44,7 +49,12 @@ object CategoryIcons {
         "book.fill" to Icons.AutoMirrored.Filled.MenuBook,
         "cup.and.saucer.fill" to Icons.Filled.LocalCafe,
         "bolt.fill" to Icons.Filled.Bolt,
-        "creditcard.fill" to Icons.Filled.CreditCard
+        "creditcard.fill" to Icons.Filled.CreditCard,
+        "wifi" to Icons.Filled.Wifi,
+        "shield.fill" to Icons.Filled.Shield,
+        "person.2.fill" to Icons.Filled.Groups,
+        "cart.fill" to Icons.Filled.ShoppingCart,
+        "leaf.fill" to Icons.Filled.Eco
     )
 
     private val fallback: ImageVector = Icons.AutoMirrored.Filled.Label

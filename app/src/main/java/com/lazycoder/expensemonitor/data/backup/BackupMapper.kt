@@ -63,7 +63,8 @@ fun Category.toBackup(): CategoryBackup = CategoryBackup(
     icon = icon,
     type = type.name,
     isSystemDefined = isSystemDefined,
-    budgetAmount = budgetAmount
+    budgetAmount = budgetAmount,
+    description = description
 )
 
 fun CategoryBackup.toEntity(): Category = Category(
@@ -72,7 +73,8 @@ fun CategoryBackup.toEntity(): Category = Category(
     icon = icon,
     type = CategoryType.valueOf(type),
     isSystemDefined = isSystemDefined,
-    budgetAmount = budgetAmount
+    budgetAmount = budgetAmount,
+    description = description
 )
 
 fun Loan.toBackup(): LoanBackup = LoanBackup(

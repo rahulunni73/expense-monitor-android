@@ -22,20 +22,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.lazycoder.expensemonitor.ui.icons.CategoryIcons
 
-/** Name field + icon grid — shared by AddEditTransactionScreen's inline "+ New" quick
- * create (add-only) and Manage Categories (both add and edit, via non-null initial
- * values). */
+/** Name field + optional description field + icon grid — shared by AddEditTransactionScreen's
+ * inline "+ New" quick create (add-only) and Manage Categories (both add and edit, via
+ * non-null initial values). */
 @Composable
 fun CategoryPickerDialog(
     onDismiss: () -> Unit,
-    onConfirm: (name: String, icon: String) -> Unit,
+    onConfirm: (name: String, icon: String, description: String?) -> Unit,
     title: String = "New Category",
     confirmLabel: String = "Create",
     initialName: String = "",
-    initialIcon: String = CategoryIcons.palette.first()
+    initialIcon: String = CategoryIcons.palette.first(),
+    initialDescription: String = ""
 ) {
     var name by remember { mutableStateOf(initialName) }
     var selectedIcon by remember { mutableStateOf(initialIcon) }
+    var description by remember { mutableStateOf(initialDescription) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -43,6 +45,12 @@ fun CategoryPickerDialog(
         text = {
             Column {
                 OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") })
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = { description = it },
+                    label = { Text("Description (optional)") },
+                    modifier = Modifier.padding(top = 8.dp)
+                )
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 48.dp),
                     modifier = Modifier
@@ -66,7 +74,10 @@ fun CategoryPickerDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(name, selectedIcon) }, enabled = name.isNotBlank()) {
+            TextButton(
+                onClick = { onConfirm(name, selectedIcon, description.trim().ifBlank { null }) },
+                enabled = name.isNotBlank()
+            ) {
                 Text(confirmLabel)
             }
         },

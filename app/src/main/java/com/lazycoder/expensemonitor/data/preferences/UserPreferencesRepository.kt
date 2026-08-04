@@ -58,6 +58,12 @@ class UserPreferencesRepository @Inject constructor(
     val budgetPeriod: Flow<BudgetPeriod?> =
         dataStore.data.map { BudgetPeriod.fromId(it[PreferenceKeys.BUDGET_PERIOD]) }
 
+    val hasMigratedCategoryTaxonomyV1: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.HAS_MIGRATED_CATEGORY_TAXONOMY_V1] ?: false }
+
+    val hasRemovedStaffSalariesCategoryV1: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.HAS_REMOVED_STAFF_SALARIES_CATEGORY_V1] ?: false }
+
     suspend fun setHasSeenOnboarding(value: Boolean) {
         dataStore.edit { it[PreferenceKeys.HAS_SEEN_ONBOARDING] = value }
     }
@@ -109,5 +115,13 @@ class UserPreferencesRepository @Inject constructor(
 
     suspend fun setBudgetPeriod(period: BudgetPeriod) {
         dataStore.edit { it[PreferenceKeys.BUDGET_PERIOD] = period.name }
+    }
+
+    suspend fun setHasMigratedCategoryTaxonomyV1(value: Boolean) {
+        dataStore.edit { it[PreferenceKeys.HAS_MIGRATED_CATEGORY_TAXONOMY_V1] = value }
+    }
+
+    suspend fun setHasRemovedStaffSalariesCategoryV1(value: Boolean) {
+        dataStore.edit { it[PreferenceKeys.HAS_REMOVED_STAFF_SALARIES_CATEGORY_V1] = value }
     }
 }

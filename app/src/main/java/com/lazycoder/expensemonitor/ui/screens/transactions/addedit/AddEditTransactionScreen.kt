@@ -243,8 +243,8 @@ fun AddEditTransactionScreen(
     if (showAddCategoryDialog) {
         CategoryPickerDialog(
             onDismiss = { showAddCategoryDialog = false },
-            onConfirm = { name, icon ->
-                viewModel.onCreateCategory(name, icon)
+            onConfirm = { name, icon, description ->
+                viewModel.onCreateCategory(name, icon, description)
                 showAddCategoryDialog = false
             }
         )

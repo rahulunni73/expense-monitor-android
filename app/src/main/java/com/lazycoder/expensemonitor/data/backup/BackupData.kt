@@ -40,7 +40,8 @@ data class CategoryBackup(
     val icon: String,
     val type: String,
     val isSystemDefined: Boolean = false,
-    val budgetAmount: Double? = null
+    val budgetAmount: Double? = null,
+    val description: String? = null
 )
 
 @Serializable

@@ -16,11 +16,11 @@ class VoiceTransactionParserTest {
 
     @Test
     fun `expense with amount and food category`() {
-        val result = VoiceTransactionParser.parse("Spent 500 on lunch", categories)
+        val result = VoiceTransactionParser.parse("Spent 500 on groceries", categories)
         assertEquals(500.0, result.amount)
         assertEquals(CategoryType.EXPENSE, result.type)
         assertEquals("cat-food", result.category?.id)
-        assertEquals("Spent on lunch", result.note)
+        assertEquals("Spent on groceries", result.note)
     }
 
     @Test
