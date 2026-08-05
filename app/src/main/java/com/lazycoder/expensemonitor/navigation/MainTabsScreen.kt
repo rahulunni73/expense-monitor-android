@@ -3,8 +3,10 @@ package com.lazycoder.expensemonitor.navigation
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -86,7 +88,16 @@ fun MainTabsScreen(
                             }
                         },
                         icon = { Icon(tab.icon, contentDescription = tab.label) },
-                        label = { Text(tab.label) }
+                        label = { Text(tab.label) },
+                        // The default indicator color (secondaryContainer) is reused
+                        // elsewhere for CategoryIconBadge's fill, so it's deliberately
+                        // close in tone to the surface — fine there, but it left the
+                        // selected-tab pill here nearly invisible against the bar's own
+                        // background. Overriding just this item's indicator (not the
+                        // shared ColorScheme role) keeps the badge fill untouched.
+                        colors = NavigationBarItemDefaults.colors(
+                            indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                        )
                     )
                 }
             }

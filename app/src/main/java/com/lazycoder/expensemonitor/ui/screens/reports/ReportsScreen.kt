@@ -1,5 +1,7 @@
 package com.lazycoder.expensemonitor.ui.screens.reports
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -7,14 +9,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.PieChart
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -23,11 +30,17 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -39,6 +52,9 @@ import com.lazycoder.expensemonitor.ui.screens.reports.components.SpendingTrendC
 import com.lazycoder.expensemonitor.ui.theme.ExpenseRed
 import com.lazycoder.expensemonitor.ui.theme.IncomeGreen
 import com.lazycoder.expensemonitor.util.CurrencyFormatter
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -49,6 +65,7 @@ fun ReportsScreen(
     viewModel: ReportsViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsState()
+    var showCustomRangeDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -74,12 +91,20 @@ fun ReportsScreen(
                 onSelected = viewModel::onGranularitySelected,
                 modifier = Modifier.padding(top = 16.dp)
             )
-            PeriodNavigationRow(
-                label = state.periodLabel,
-                onPrevious = viewModel::onPreviousPeriod,
-                onNext = viewModel::onNextPeriod,
-                modifier = Modifier.padding(top = 12.dp)
-            )
+            if (state.granularity == ReportGranularity.CUSTOM) {
+                CustomRangeTriggerRow(
+                    label = state.periodLabel,
+                    onClick = { showCustomRangeDialog = true },
+                    modifier = Modifier.padding(top = 12.dp)
+                )
+            } else {
+                PeriodNavigationRow(
+                    label = state.periodLabel,
+                    onPrevious = viewModel::onPreviousPeriod,
+                    onNext = viewModel::onNextPeriod,
+                    modifier = Modifier.padding(top = 12.dp)
+                )
+            }
             NetBalanceCard(state = state, modifier = Modifier.padding(top = 16.dp))
 
             SectionTitle("Spending Trend")
@@ -103,6 +128,16 @@ fun ReportsScreen(
                 BudgetPlanTeaserCard(onClick = onOpenBudgetPlan, modifier = Modifier.padding(bottom = 20.dp))
             }
         }
+    }
+
+    if (showCustomRangeDialog) {
+        CustomDateRangeDialog(
+            onDismiss = { showCustomRangeDialog = false },
+            onConfirm = { start, end ->
+                viewModel.onCustomRangeSelected(start, end)
+                showCustomRangeDialog = false
+            }
+        )
     }
 }
 
@@ -135,6 +170,7 @@ private fun GranularitySelector(
                         ReportGranularity.WEEK -> "Week"
                         ReportGranularity.MONTH -> "Month"
                         ReportGranularity.YEAR -> "Year"
+                        ReportGranularity.CUSTOM -> "Custom"
                     }
                 )
             }
@@ -161,6 +197,116 @@ private fun PeriodNavigationRow(
         IconButton(onClick = onNext) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next period")
         }
+    }
+}
+
+@Composable
+private fun CustomRangeTriggerRow(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Icon(Icons.Filled.CalendarToday, contentDescription = "Select date range")
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CustomDateRangeDialog(onDismiss: () -> Unit, onConfirm: (Date, Date) -> Unit) {
+    var startDate by remember { mutableStateOf<Date?>(null) }
+    var endDate by remember { mutableStateOf<Date?>(null) }
+    var showStartPicker by remember { mutableStateOf(false) }
+    var showEndPicker by remember { mutableStateOf(false) }
+    val dateFormat = remember { SimpleDateFormat("d MMM yyyy", Locale.US) }
+    val start = startDate
+    val end = endDate
+    val isValid = start != null && end != null && !start.after(end)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Select Date Range") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                DateFieldRow(
+                    label = "Start Date",
+                    value = start?.let(dateFormat::format),
+                    onClick = { showStartPicker = true }
+                )
+                DateFieldRow(
+                    label = "End Date",
+                    value = end?.let(dateFormat::format),
+                    onClick = { showEndPicker = true }
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(start!!, end!!) }, enabled = isValid) { Text("Apply") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
+
+    if (showStartPicker) {
+        val pickerState = rememberDatePickerState(initialSelectedDateMillis = start?.time)
+        DatePickerDialog(
+            onDismissRequest = { showStartPicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    pickerState.selectedDateMillis?.let { startDate = Date(it) }
+                    showStartPicker = false
+                }) { Text("OK") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showStartPicker = false }) { Text("Cancel") }
+            }
+        ) {
+            DatePicker(state = pickerState)
+        }
+    }
+
+    if (showEndPicker) {
+        val pickerState = rememberDatePickerState(initialSelectedDateMillis = end?.time)
+        DatePickerDialog(
+            onDismissRequest = { showEndPicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    pickerState.selectedDateMillis?.let { endDate = Date(it) }
+                    showEndPicker = false
+                }) { Text("OK") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEndPicker = false }) { Text("Cancel") }
+            }
+        ) {
+            DatePicker(state = pickerState)
+        }
+    }
+}
+
+@Composable
+private fun DateFieldRow(label: String, value: String?, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
+            .padding(12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value ?: "Select")
     }
 }
 

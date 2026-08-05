@@ -5,7 +5,7 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-enum class ReportGranularity { WEEK, MONTH, YEAR }
+enum class ReportGranularity { WEEK, MONTH, YEAR, CUSTOM }
 
 data class ReportPeriodRange(
     val start: Date,
@@ -40,12 +40,36 @@ object ReportPeriod {
         )
     }
 
+    /** Custom mode has no calendar-field stepping to anchor off — the range is exactly
+     * whatever the user picked. `previousStart`/`previousEndExclusive` are an
+     * equal-duration window immediately before it, used only for the "vs. previous
+     * period" comparison text; `previousAnchor`/`nextAnchor` are unused in Custom mode
+     * (there's no prev/next navigation for an arbitrary picked range) but still filled
+     * with sensible values to keep the shared data class meaningful. */
+    fun rangeForCustom(startDate: Date, endDateInclusive: Date): ReportPeriodRange {
+        val start = startOfCalendarDay(startDate)
+        val endExclusive = calendarFor(startOfCalendarDay(endDateInclusive)).apply { add(Calendar.DAY_OF_MONTH, 1) }.time
+        val durationMillis = endExclusive.time - start.time
+        val previousEndExclusive = start
+        val previousStart = Date(start.time - durationMillis)
+        return ReportPeriodRange(
+            start = start,
+            endExclusive = endExclusive,
+            label = customLabel(start, endDateInclusive),
+            previousAnchor = previousStart,
+            nextAnchor = endExclusive,
+            previousStart = previousStart,
+            previousEndExclusive = previousEndExclusive
+        )
+    }
+
     private fun startOf(granularity: ReportGranularity, anchor: Date): Date {
         val calendar = calendarFor(anchor)
         when (granularity) {
             ReportGranularity.WEEK -> calendar.set(Calendar.DAY_OF_WEEK, calendar.firstDayOfWeek)
             ReportGranularity.MONTH -> calendar.set(Calendar.DAY_OF_MONTH, 1)
             ReportGranularity.YEAR -> calendar.set(Calendar.DAY_OF_YEAR, 1)
+            ReportGranularity.CUSTOM -> Unit // never called for Custom — ReportsViewModel routes to rangeForCustom instead
         }
         calendar.set(Calendar.HOUR_OF_DAY, 0)
         calendar.set(Calendar.MINUTE, 0)
@@ -59,6 +83,7 @@ object ReportPeriod {
             ReportGranularity.WEEK -> Calendar.WEEK_OF_YEAR
             ReportGranularity.MONTH -> Calendar.MONTH
             ReportGranularity.YEAR -> Calendar.YEAR
+            ReportGranularity.CUSTOM -> Calendar.DAY_OF_MONTH // never called for Custom
         }
         return calendarFor(from).apply { add(field, amount) }.time
     }
@@ -73,6 +98,21 @@ object ReportPeriod {
         }
         ReportGranularity.MONTH -> SimpleDateFormat("MMMM yyyy", Locale.US).format(start)
         ReportGranularity.YEAR -> SimpleDateFormat("yyyy", Locale.US).format(start)
+        ReportGranularity.CUSTOM -> "Custom" // never called for Custom
+    }
+
+    private fun customLabel(start: Date, endInclusive: Date): String {
+        val format = SimpleDateFormat("d MMM yyyy", Locale.US)
+        return "${format.format(start)} – ${format.format(endInclusive)}"
+    }
+
+    private fun startOfCalendarDay(date: Date): Date {
+        val calendar = calendarFor(date)
+        calendar.set(Calendar.HOUR_OF_DAY, 0)
+        calendar.set(Calendar.MINUTE, 0)
+        calendar.set(Calendar.SECOND, 0)
+        calendar.set(Calendar.MILLISECOND, 0)
+        return calendar.time
     }
 
     private fun calendarFor(date: Date): Calendar = Calendar.getInstance(Locale.US).apply { time = date }

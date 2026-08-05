@@ -42,6 +42,8 @@ class MarkInstallmentPaidUseCase @Inject constructor(
         )
         transactionRepository.add(
             linkedTransaction(
+                name = loan.name,
+                kind = "Installment",
                 installmentNumber = installmentNumber,
                 baseAmount = loan.installmentAmount,
                 penalty = penalty,
@@ -70,6 +72,8 @@ class MarkInstallmentPaidUseCase @Inject constructor(
         )
         transactionRepository.add(
             linkedTransaction(
+                name = chitFund.name,
+                kind = "Contribution",
                 installmentNumber = installmentNumber,
                 baseAmount = chitFund.monthlyContribution,
                 penalty = penalty,
@@ -125,6 +129,8 @@ class MarkInstallmentPaidUseCase @Inject constructor(
         if (penalty > 0) penalties + InstallmentPenalty(installmentNumber, penalty) else penalties
 
     private fun linkedTransaction(
+        name: String,
+        kind: String,
         installmentNumber: Int,
         baseAmount: Double,
         penalty: Double,
@@ -136,9 +142,9 @@ class MarkInstallmentPaidUseCase @Inject constructor(
     ) = Transaction(
         id = UUID.randomUUID().toString(),
         title = if (penalty > 0) {
-            "Installment #$installmentNumber (includes ${CurrencyFormatter.format(penalty)} late penalty)"
+            "$name — $kind #$installmentNumber (includes ${CurrencyFormatter.format(penalty)} late penalty)"
         } else {
-            "Installment #$installmentNumber"
+            "$name — $kind #$installmentNumber"
         },
         amount = baseAmount + penalty,
         category = categoryName,

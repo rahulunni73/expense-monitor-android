@@ -35,6 +35,10 @@ class ProfilePhotoStorage @Inject constructor(
         }
     }
 
+    fun deletePhoto() {
+        if (photoFile.exists()) photoFile.delete()
+    }
+
     private fun downscale(bitmap: Bitmap): Bitmap {
         val largestSide = maxOf(bitmap.width, bitmap.height)
         if (largestSide <= MAX_DIMENSION) return bitmap

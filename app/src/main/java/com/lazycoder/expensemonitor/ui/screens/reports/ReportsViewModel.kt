@@ -63,6 +63,10 @@ class ReportsViewModel @Inject constructor(
     private val _granularity = MutableStateFlow(ReportGranularity.MONTH)
     private val _anchor = MutableStateFlow(Date())
 
+    // Only meaningful when granularity == CUSTOM — null means "Custom selected but no
+    // range picked yet" (the "Select date range" prompt state).
+    private val _customRange = MutableStateFlow<Pair<Date, Date>?>(null)
+
     val uiState: StateFlow<ReportsUiState> = combine(
         combine(
             transactionRepository.observeAll(),
@@ -72,22 +76,31 @@ class ReportsViewModel @Inject constructor(
             ::ReportsData
         ),
         _granularity,
-        _anchor
-    ) { data, granularity, anchor ->
-        buildState(data.transactions, data.loans, data.chitFunds, data.categories, granularity, anchor)
+        _anchor,
+        _customRange
+    ) { data, granularity, anchor, customRange ->
+        buildState(data.transactions, data.loans, data.chitFunds, data.categories, granularity, anchor, customRange)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ReportsUiState())
 
     fun onGranularitySelected(granularity: ReportGranularity) {
-        _anchor.value = Date()
+        if (granularity != ReportGranularity.CUSTOM) {
+            _anchor.value = Date()
+        }
         _granularity.value = granularity
     }
 
+    fun onCustomRangeSelected(start: Date, end: Date) {
+        _customRange.value = start to end
+    }
+
     fun onPreviousPeriod() {
+        if (_granularity.value == ReportGranularity.CUSTOM) return
         val range = ReportPeriod.rangeFor(_granularity.value, _anchor.value)
         _anchor.value = range.previousAnchor
     }
 
     fun onNextPeriod() {
+        if (_granularity.value == ReportGranularity.CUSTOM) return
         val range = ReportPeriod.rangeFor(_granularity.value, _anchor.value)
         _anchor.value = range.nextAnchor
     }
@@ -98,9 +111,23 @@ class ReportsViewModel @Inject constructor(
         chitFunds: List<ChitFund>,
         categories: List<Category>,
         granularity: ReportGranularity,
-        anchor: Date
+        anchor: Date,
+        customRange: Pair<Date, Date>?
     ): ReportsUiState {
-        val range = ReportPeriod.rangeFor(granularity, anchor)
+        val range = if (granularity == ReportGranularity.CUSTOM) {
+            customRange?.let { (start, end) -> ReportPeriod.rangeForCustom(start, end) }
+        } else {
+            ReportPeriod.rangeFor(granularity, anchor)
+        }
+        if (range == null) {
+            // Custom selected but nothing picked yet — matches iOS's empty "Select date
+            // range" state rather than showing stale/misleading totals.
+            return ReportsUiState(
+                granularity = granularity,
+                periodLabel = "Select date range",
+                hasBudgetPlan = categories.any { it.budgetAmount != null }
+            )
+        }
         val periodTransactions = transactions.filter { it.date >= range.start && it.date < range.endExclusive }
         val totalIncome = periodTransactions.filter { it.type == CategoryType.INCOME }.sumOf { it.amount }
         val totalExpense = periodTransactions.filter { it.type == CategoryType.EXPENSE }.sumOf { it.amount }
@@ -133,6 +160,7 @@ class ReportsViewModel @Inject constructor(
             ReportGranularity.WEEK -> "last week"
             ReportGranularity.MONTH -> "last month"
             ReportGranularity.YEAR -> "last year"
+            ReportGranularity.CUSTOM -> "the previous period"
         }
         val diff = current - previous
         val formattedDiff = com.lazycoder.expensemonitor.util.CurrencyFormatter.format(kotlin.math.abs(diff))
@@ -148,11 +176,26 @@ class ReportsViewModel @Inject constructor(
         granularity: ReportGranularity,
         range: ReportPeriodRange
     ): List<TrendBucket> {
-        val addField = if (granularity == ReportGranularity.YEAR) Calendar.MONTH else Calendar.DAY_OF_MONTH
+        // A picked Custom range can span anywhere from a day to several years — bucket by
+        // day for anything reasonably short (matching Week/Month), else fall back to
+        // monthly buckets (matching Year) so a multi-year range doesn't render hundreds
+        // of daily bars.
+        val customSpanDays = (range.endExclusive.time - range.start.time) / (24 * 60 * 60 * 1000L)
+        val customByMonth = customSpanDays > 62
+        val addField = when {
+            granularity == ReportGranularity.YEAR -> Calendar.MONTH
+            granularity == ReportGranularity.CUSTOM && customByMonth -> Calendar.MONTH
+            else -> Calendar.DAY_OF_MONTH
+        }
         val labelFormat = when (granularity) {
             ReportGranularity.WEEK -> java.text.SimpleDateFormat("EEE", Locale.US)
             ReportGranularity.MONTH -> java.text.SimpleDateFormat("d", Locale.US)
             ReportGranularity.YEAR -> java.text.SimpleDateFormat("MMM", Locale.US)
+            ReportGranularity.CUSTOM -> if (customByMonth) {
+                java.text.SimpleDateFormat("MMM", Locale.US)
+            } else {
+                java.text.SimpleDateFormat("d MMM", Locale.US)
+            }
         }
         val buckets = mutableListOf<TrendBucket>()
         var cursor = range.start

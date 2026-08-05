@@ -50,4 +50,9 @@ class ProfileViewModel @Inject constructor(
         profilePhotoStorage.savePhoto(bitmap)
         _photoRefreshTrigger.value++
     }
+
+    fun removePhoto() {
+        profilePhotoStorage.deletePhoto()
+        _photoRefreshTrigger.value++
+    }
 }

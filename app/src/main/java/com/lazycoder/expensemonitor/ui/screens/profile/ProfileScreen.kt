@@ -73,6 +73,7 @@ fun ProfileScreen(
     val state by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     var showNameDialog by remember { mutableStateOf(false) }
+    var showPhotoOptionsDialog by remember { mutableStateOf(false) }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
@@ -145,9 +146,15 @@ fun ProfileScreen(
                     }
                     IconButton(
                         onClick = {
-                            photoPickerLauncher.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                            )
+                            // A photo already exists — ask whether to replace or remove
+                            // it, rather than jumping straight back into the picker.
+                            if (state.photo != null) {
+                                showPhotoOptionsDialog = true
+                            } else {
+                                photoPickerLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            }
                         },
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
@@ -232,6 +239,28 @@ fun ProfileScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showNameDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showPhotoOptionsDialog) {
+        AlertDialog(
+            onDismissRequest = { showPhotoOptionsDialog = false },
+            title = { Text("Profile Photo") },
+            text = { Text("Change or remove your profile photo.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showPhotoOptionsDialog = false
+                    photoPickerLauncher.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                }) { Text("Change Photo") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showPhotoOptionsDialog = false
+                    viewModel.removePhoto()
+                }) { Text("Remove Photo", color = MaterialTheme.colorScheme.error) }
             }
         )
     }
