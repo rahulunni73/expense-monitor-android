@@ -47,12 +47,18 @@ private val OutlineVariantDark = Color(0xFF48484A)
 // mood (not just contrast-patched where a clash happened to exist), while every value
 // stays unambiguously "green = income" / "red = expense" — hue shifts are kept subtle
 // enough that the semantic meaning never gets lost. Dark-mode values are also brightened
-// per preset's own dark-surface luminance (near-black presets need less lift than Slate's
-// medium-luminance blue-gray surface, for example).
-private val MidnightIncomeLight = Color(0xFF43A047) // fresh grass green — complements Midnight's purple accent
+// per preset's own dark-surface luminance.
+private val MidnightIncomeLight = Color(0xFF43A047) // fresh grass green — complements Midnight's orange accent
 private val MidnightExpenseLight = Color(0xFFD32F2F)
 private val MidnightIncomeDark = Color(0xFF66BB6A)
 private val MidnightExpenseDark = Color(0xFFFF5252) // coral-red, kept clearly distinct from the orange accent
+
+// Violet reuses Midnight's own income/expense pair — no clash risk with a purple accent
+// (unlike Sage's green-on-green problem), so there's no need for a separate hue nudge.
+private val VioletIncomeLight = MidnightIncomeLight
+private val VioletExpenseLight = MidnightExpenseLight
+private val VioletIncomeDark = MidnightIncomeDark
+private val VioletExpenseDark = MidnightExpenseDark
 
 private val NoirIncomeLight = Color(0xFF2E7D32) // Noir's whole identity is starkness, so its pair stays the
 private val NoirExpenseLight = Color(0xFFC62828) // most neutral/textbook green-red of all six presets
@@ -63,16 +69,6 @@ private val DuskIncomeLight = Color(0xFF33691E) // deep olive-green — earthier
 private val DuskExpenseLight = Color(0xFFB71C1C) // deep brick red
 private val DuskIncomeDark = Color(0xFF6FCF7F)
 private val DuskExpenseDark = Color(0xFFFF6B6B)
-
-private val SlateIncomeLight = Color(0xFF2E8B77) // teal-leaning green — ties into Slate's cool blue-gray family
-private val SlateExpenseLight = Color(0xFFC62828) // kept vivid so it still pops against the muted palette
-private val SlateIncomeDark = Color(0xFF4DB6AC) // teal-green, same cool-family nudge as the light value
-private val SlateExpenseDark = Color(0xFFFF8A80)
-
-private val SageIncomeLight = Color(0xFF7CB342) // lime-leaning green — deliberately NOT forest-green, so it
-private val SageExpenseLight = Color(0xFFC62828) // reads as "an amount" rather than blending into Sage's own green
-private val SageIncomeDark = Color(0xFFB9F6CA)
-private val SageExpenseDark = Color(0xFFFF8A80)
 
 private val LagoonIncomeLight = Color(0xFF388E3C) // pure grass green — deliberately NOT teal, so it doesn't
 private val LagoonExpenseLight = Color(0xFFD32F2F) // read as just another shade of Lagoon's own teal accent
@@ -197,13 +193,36 @@ private fun paletteFor(preset: AppThemePreset, darkTheme: Boolean): ThemePalette
     } else {
         ThemePalette(
             accent = MidnightAccentLight,
-            onAccent = Color(0xFFFFFFFF),
+            onAccent = Color(0xFF000000), // same orange as dark mode — black reads far better than white on it
             background = MidnightBackgroundLight,
             backgroundTop = MidnightBackgroundTopLight,
             surface = MidnightSurfaceLight,
             surfaceSecondary = MidnightSurfaceSecondaryLight,
             income = MidnightIncomeLight,
             expense = MidnightExpenseLight
+        )
+    }
+    AppThemePreset.VIOLET -> if (darkTheme) {
+        ThemePalette(
+            accent = VioletAccentDark,
+            onAccent = Color(0xFF000000), // bright lavender accent — black reads far better than white on it
+            background = VioletBackgroundDark,
+            backgroundTop = VioletBackgroundTopDark,
+            surface = VioletSurfaceDark,
+            surfaceSecondary = VioletSurfaceSecondaryDark,
+            income = VioletIncomeDark,
+            expense = VioletExpenseDark
+        )
+    } else {
+        ThemePalette(
+            accent = VioletAccentLight,
+            onAccent = Color(0xFFFFFFFF), // deep purple accent — white text/icons on top
+            background = VioletBackgroundLight,
+            backgroundTop = VioletBackgroundTopLight,
+            surface = VioletSurfaceLight,
+            surfaceSecondary = VioletSurfaceSecondaryLight,
+            income = VioletIncomeLight,
+            expense = VioletExpenseLight
         )
     }
     AppThemePreset.NOIR -> if (darkTheme) {
@@ -252,53 +271,7 @@ private fun paletteFor(preset: AppThemePreset, darkTheme: Boolean): ThemePalette
             expense = DuskExpenseLight
         )
     }
-    AppThemePreset.SLATE -> if (darkTheme) {
-        ThemePalette(
-            accent = SlateAccentDark,
-            onAccent = Color(0xFF000000), // pale blue accent — black reads better than white on it
-            background = SlateBackgroundDark,
-            backgroundTop = SlateBackgroundTopDark,
-            surface = SlateSurfaceDark,
-            surfaceSecondary = SlateSurfaceSecondaryDark,
-            income = SlateIncomeDark,
-            expense = SlateExpenseDark
-        )
-    } else {
-        ThemePalette(
-            accent = SlateAccentLight,
-            onAccent = Color(0xFFFFFFFF), // dark navy accent — white text/icons on top
-            background = SlateBackgroundLight,
-            backgroundTop = SlateBackgroundTopLight,
-            surface = SlateSurfaceLight,
-            surfaceSecondary = SlateSurfaceSecondaryLight,
-            income = SlateIncomeLight,
-            expense = SlateExpenseLight
-        )
-    }
-    AppThemePreset.SAGE -> if (darkTheme) {
-        ThemePalette(
-            accent = SageAccentDark,
-            onAccent = Color(0xFF000000), // mid-tone green accent — black reads far better than white on it
-            background = SageBackgroundDark,
-            backgroundTop = SageBackgroundTopDark,
-            surface = SageSurfaceDark,
-            surfaceSecondary = SageSurfaceSecondaryDark,
-            income = SageIncomeDark,
-            expense = SageExpenseDark
-        )
-    } else {
-        ThemePalette(
-            accent = SageAccentLight,
-            onAccent = Color(0xFFFFFFFF), // dark charcoal accent — white text/icons on top
-            background = SageBackgroundLight,
-            backgroundTop = SageBackgroundTopLight,
-            surface = SageSurfaceLight,
-            surfaceSecondary = SageSurfaceSecondaryLight,
-            income = SageIncomeLight,
-            expense = SageExpenseLight
-        )
-    }
-    // Accent deliberately does NOT flip between modes here, unlike Dusk/Slate/Sage —
+    // Accent deliberately does NOT flip between modes here, unlike Dusk/Onyx —
     // this palette gives a genuine standalone accent (teal), not just a darkest/lightest
     // swatch pressed into service as one.
     AppThemePreset.LAGOON -> if (darkTheme) {

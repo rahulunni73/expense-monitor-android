@@ -3,10 +3,9 @@ package com.lazycoder.expensemonitor.ui.theme
 /** A "Special" preset existed briefly in iOS history and was removed — don't build it. */
 enum class AppThemePreset(val id: String) {
     MIDNIGHT("midnight"),
+    VIOLET("violet"),
     NOIR("noir"),
     DUSK("dusk"),
-    SLATE("slate"),
-    SAGE("sage"),
     LAGOON("lagoon"),
     ONYX("onyx");
 

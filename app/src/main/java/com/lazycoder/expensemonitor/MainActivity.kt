@@ -69,7 +69,7 @@ class MainActivity : FragmentActivity() {
             val shouldShowLockScreen by appLockViewModel.shouldShowLockScreen.collectAsState()
             val onboardingViewModel: OnboardingViewModel = hiltViewModel()
             val shouldShowOnboarding by onboardingViewModel.shouldShowOnboarding.collectAsState()
-            // themePreset (Midnight/Noir/Dusk/Slate/Sage/Lagoon/Onyx) is only the color
+            // themePreset (Midnight/Noir/Dusk/Lagoon/Onyx) is only the color
             // palette — this app has no separate Light/Dark/System override setting, so
             // dark/light has only ever followed the device's own system setting.
             val isAppInDarkTheme = isSystemInDarkTheme()

@@ -53,8 +53,7 @@ import com.lazycoder.expensemonitor.ui.theme.LagoonAccent
 import com.lazycoder.expensemonitor.ui.theme.MidnightAccentLight
 import com.lazycoder.expensemonitor.ui.theme.NoirAccentLight
 import com.lazycoder.expensemonitor.ui.theme.OnyxAccentDark
-import com.lazycoder.expensemonitor.ui.theme.SageAccentLight
-import com.lazycoder.expensemonitor.ui.theme.SlateAccentLight
+import com.lazycoder.expensemonitor.ui.theme.VioletAccentDark
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -106,6 +105,13 @@ fun SettingsScreen(
                     )
                     HorizontalDivider()
                     ThemePresetRow(
+                        label = "Violet",
+                        swatch = VioletAccentDark,
+                        selected = state.themePreset == AppThemePreset.VIOLET,
+                        onClick = { viewModel.onThemeSelected(AppThemePreset.VIOLET) }
+                    )
+                    HorizontalDivider()
+                    ThemePresetRow(
                         label = "Noir",
                         swatch = NoirAccentLight,
                         selected = state.themePreset == AppThemePreset.NOIR,
@@ -117,20 +123,6 @@ fun SettingsScreen(
                         swatch = DuskAccentLight,
                         selected = state.themePreset == AppThemePreset.DUSK,
                         onClick = { viewModel.onThemeSelected(AppThemePreset.DUSK) }
-                    )
-                    HorizontalDivider()
-                    ThemePresetRow(
-                        label = "Slate",
-                        swatch = SlateAccentLight,
-                        selected = state.themePreset == AppThemePreset.SLATE,
-                        onClick = { viewModel.onThemeSelected(AppThemePreset.SLATE) }
-                    )
-                    HorizontalDivider()
-                    ThemePresetRow(
-                        label = "Sage",
-                        swatch = SageAccentLight,
-                        selected = state.themePreset == AppThemePreset.SAGE,
-                        onClick = { viewModel.onThemeSelected(AppThemePreset.SAGE) }
                     )
                     HorizontalDivider()
                     ThemePresetRow(

@@ -2,19 +2,40 @@ package com.lazycoder.expensemonitor.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Midnight (default) — exact values from the iOS app's Theme.midnight definition.
-// Note: dark mode's backgroundTop equals background exactly (no gradient in dark), only
-// light mode has a real lavender gradient.
-val MidnightAccentLight = Color(0xFF5B4B94)
+// Midnight (default) — dark mode is the exact value from the iOS app's Theme.midnight
+// definition (the app's formal brand color, #FF6B35). Light mode deliberately diverges
+// from iOS here: it used to mirror iOS's purple light accent, but that made Midnight's
+// own light/dark modes show two unrelated brand colors. Light mode now pairs the same
+// orange with a warm off-white background instead — the old purple pairing lives on as
+// its own separate "Violet" preset below. Dark mode's backgroundTop equals background
+// exactly (no gradient in dark), only light mode has a real gradient wash.
+val MidnightAccentLight = Color(0xFFFF6B35)
 val MidnightAccentDark = Color(0xFFFF6B35)
-val MidnightBackgroundLight = Color(0xFFF4F2FB)
-val MidnightBackgroundTopLight = Color(0xFFE3DEFA)
+val MidnightBackgroundLight = Color(0xFFFFFFFF)
+val MidnightBackgroundTopLight = Color(0xFFFFE8DC)
 val MidnightSurfaceLight = Color(0xFFFFFFFF)
-val MidnightSurfaceSecondaryLight = Color(0xFFECE9F7)
+val MidnightSurfaceSecondaryLight = Color(0xFFF5EDE8)
 val MidnightBackgroundDark = Color(0xFF0D0D0F)
 val MidnightBackgroundTopDark = Color(0xFF0D0D0F)
 val MidnightSurfaceDark = Color(0xFF1C1C1E)
 val MidnightSurfaceSecondaryDark = Color(0xFF2C2C2E)
+
+// Violet — the light-mode pairing this app's Midnight preset used to have, now split
+// into its own standalone theme (see note above) rather than deleted. Light mode is an
+// exact carry-over of the old Midnight light values. Dark mode is new: a plain
+// near-black surface would make this same medium-saturation purple read muddy/low-
+// contrast, so dark mode lifts to a brighter lavender on a purple-tinted near-black,
+// the same "brighten for dark mode" move Onyx's gold/bronze pair already makes.
+val VioletAccentLight = Color(0xFF5B4B94)
+val VioletAccentDark = Color(0xFFA78BFA)
+val VioletBackgroundLight = Color(0xFFF4F2FB)
+val VioletBackgroundTopLight = Color(0xFFE3DEFA)
+val VioletSurfaceLight = Color(0xFFFFFFFF)
+val VioletSurfaceSecondaryLight = Color(0xFFECE9F7)
+val VioletBackgroundDark = Color(0xFF15111F)
+val VioletBackgroundTopDark = Color(0xFF15111F)
+val VioletSurfaceDark = Color(0xFF211B33)
+val VioletSurfaceSecondaryDark = Color(0xFF2E2647)
 
 // Noir — exact values from the iOS app's Theme.noir definition. background and
 // backgroundTop are identical in both modes — Noir has no gradient at all, in either
@@ -44,39 +65,8 @@ val DuskBackgroundTopDark = Color(0xFF111844)
 val DuskSurfaceDark = Color(0xFF292F57)
 val DuskSurfaceSecondaryDark = Color(0xFF323B6E)
 
-// Slate — a Color Hunt palette (#27374D / #526D82 / #9DB2BF / #DDE6ED) mapped onto this
-// app's theme shape, same approach as Dusk. Dark mode's backgroundTop equals background
-// (no gradient), only light mode has a real gradient wash.
-val SlateAccentLight = Color(0xFF27374D)
-val SlateBackgroundLight = Color(0xFFDDE6ED)
-val SlateBackgroundTopLight = Color(0xFF9DB2BF)
-val SlateSurfaceLight = Color(0xFFFFFFFF)
-val SlateSurfaceSecondaryLight = Color(0xFFE5EAED)
-val SlateAccentDark = Color(0xFFDDE6ED)
-val SlateBackgroundDark = Color(0xFF27374D)
-val SlateBackgroundTopDark = Color(0xFF27374D)
-val SlateSurfaceDark = Color(0xFF526D82)
-val SlateSurfaceSecondaryDark = Color(0xFF70899A)
-
-// Sage — a Color Hunt palette (#9CB080 / #618764 / #2B5748 / #273338) mapped onto this
-// app's theme shape. Unlike Dusk/Slate, the palette's lightest swatch (#9CB080) is a
-// mid-tone green rather than near-white, so light-mode background uses a paler tint
-// derived from it (keeping "light mode" genuinely light) while the raw swatch itself
-// becomes the backgroundTop gradient wash. Dark mode's backgroundTop equals background
-// (no gradient), matching every other preset.
-val SageAccentLight = Color(0xFF273338)
-val SageBackgroundLight = Color(0xFFE6EBDF)
-val SageBackgroundTopLight = Color(0xFF9CB080)
-val SageSurfaceLight = Color(0xFFFFFFFF)
-val SageSurfaceSecondaryLight = Color(0xFFDFE7E0)
-val SageAccentDark = Color(0xFF9CB080)
-val SageBackgroundDark = Color(0xFF273338)
-val SageBackgroundTopDark = Color(0xFF273338)
-val SageSurfaceDark = Color(0xFF2B5748)
-val SageSurfaceSecondaryDark = Color(0xFF416A53)
-
 // Lagoon — a Color Hunt palette (#222831 / #393E46 / #00ADB5 / #EEEEEE) mapped onto this
-// app's theme shape. Unlike Dusk/Slate/Sage, this palette gives a genuine standalone
+// app's theme shape. Unlike Dusk, this palette gives a genuine standalone
 // accent (the teal) separate from its dark/light tones, so the accent stays the same
 // teal in both modes rather than flipping between the darkest/lightest swatch.
 val LagoonAccent = Color(0xFF00ADB5)
