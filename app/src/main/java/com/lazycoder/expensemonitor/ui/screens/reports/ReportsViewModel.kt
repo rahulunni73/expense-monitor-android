@@ -27,7 +27,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 
-data class TrendBucket(val label: String, val amount: Double)
+data class TrendBucket(val label: String, val amount: Double, val start: Date, val endExclusive: Date)
 
 data class BreakdownSlice(val categoryName: String, val icon: String, val amount: Double, val fraction: Float)
 
@@ -42,7 +42,11 @@ data class ReportsUiState(
     val breakdownSlices: List<BreakdownSlice> = emptyList(),
     val burdenRatioText: String = "N/A",
     val burdenRatioFraction: Float? = null,
-    val hasBudgetPlan: Boolean = false
+    val hasBudgetPlan: Boolean = false,
+    // Expense drill-down (tap a trend bar / breakdown category) filters this list rather
+    // than re-querying — it's exactly the same set of transactions the totals above are
+    // already computed from.
+    val periodTransactions: List<Transaction> = emptyList()
 )
 
 private data class ReportsData(
@@ -150,7 +154,8 @@ class ReportsViewModel @Inject constructor(
             breakdownSlices = breakdownSlices(periodTransactions),
             burdenRatioText = burdenText,
             burdenRatioFraction = burdenFraction,
-            hasBudgetPlan = categories.any { it.budgetAmount != null }
+            hasBudgetPlan = categories.any { it.budgetAmount != null },
+            periodTransactions = periodTransactions
         )
     }
 
@@ -205,7 +210,7 @@ class ReportsViewModel @Inject constructor(
             val amount = periodTransactions
                 .filter { it.type == CategoryType.EXPENSE && it.date >= cursor && it.date < bucketEnd }
                 .sumOf { it.amount }
-            buckets += TrendBucket(labelFormat.format(cursor), amount)
+            buckets += TrendBucket(labelFormat.format(cursor), amount, cursor, bucketEnd)
             cursor = next
         }
         return buckets

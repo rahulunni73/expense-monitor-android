@@ -125,7 +125,8 @@ fun AppNavHost() {
             ReportsScreen(
                 onBack = { rootNavController.popBackStack() },
                 onOpenEmiChitHistory = { rootNavController.navigate(RootDestination.EmiChitHistory) },
-                onOpenBudgetPlan = { rootNavController.navigate(RootDestination.BudgetProgress) }
+                onOpenBudgetPlan = { rootNavController.navigate(RootDestination.BudgetProgress) },
+                onEditTransaction = { id -> rootNavController.navigate(RootDestination.AddEditTransaction(id)) }
             )
         }
         composable<RootDestination.EmiChitHistory> {

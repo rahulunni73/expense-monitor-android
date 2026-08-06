@@ -2,6 +2,7 @@ package com.lazycoder.expensemonitor.ui.screens.reports.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,9 +42,14 @@ private val SlicePalette = listOf(
 
 /** Custom Canvas donut (drawArc, no charting library) + a legend list below it — no
  * per-category custom colors exist in the data model, so slices cycle a small fixed
- * palette by category order. */
+ * palette by category order. The arc itself isn't tappable (matching iOS), only the
+ * legend rows are, via onCategoryClick. */
 @Composable
-fun ExpenseBreakdownChart(slices: List<BreakdownSlice>, modifier: Modifier = Modifier) {
+fun ExpenseBreakdownChart(
+    slices: List<BreakdownSlice>,
+    modifier: Modifier = Modifier,
+    onCategoryClick: (String) -> Unit = {}
+) {
     Column(modifier = modifier) {
         if (slices.isEmpty()) {
             Box(
@@ -85,7 +91,9 @@ fun ExpenseBreakdownChart(slices: List<BreakdownSlice>, modifier: Modifier = Mod
         Column(modifier = Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             slices.forEachIndexed { index, slice ->
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onCategoryClick(slice.categoryName) },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(

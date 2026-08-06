@@ -1,6 +1,7 @@
 package com.lazycoder.expensemonitor.ui.screens.reports.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,14 +14,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.lazycoder.expensemonitor.ui.screens.reports.TrendBucket
 
 /** Custom Canvas bar chart — no charting library dependency. Bucket unit (day/month) is
  * decided by the caller via TrendBucket's already-formatted label; this only scales bar
- * heights against the tallest bucket in the period. */
+ * heights against the tallest bucket in the period. Tapping a bar reports its index back
+ * via onBucketClick, reusing the same left-edge math the draw loop already computes. */
 @Composable
-fun SpendingTrendChart(buckets: List<TrendBucket>, modifier: Modifier = Modifier) {
+fun SpendingTrendChart(
+    buckets: List<TrendBucket>,
+    modifier: Modifier = Modifier,
+    onBucketClick: (Int) -> Unit = {}
+) {
     val maxAmount = buckets.maxOfOrNull { it.amount } ?: 0.0
     val barColor = MaterialTheme.colorScheme.primary
     val trackColor = MaterialTheme.colorScheme.surfaceVariant
@@ -30,6 +37,17 @@ fun SpendingTrendChart(buckets: List<TrendBucket>, modifier: Modifier = Modifier
             modifier = Modifier
                 .fillMaxWidth()
                 .height(140.dp)
+                .pointerInput(buckets) {
+                    if (buckets.isEmpty()) return@pointerInput
+                    detectTapGestures { offset ->
+                        val barCount = buckets.size
+                        val spacing = size.width / barCount * 0.25f
+                        val barWidth = (size.width - spacing * (barCount - 1)) / barCount
+                        val slot = barWidth + spacing
+                        val index = (offset.x / slot).toInt().coerceIn(0, barCount - 1)
+                        onBucketClick(index)
+                    }
+                }
         ) {
             if (buckets.isEmpty()) return@Canvas
             val barCount = buckets.size

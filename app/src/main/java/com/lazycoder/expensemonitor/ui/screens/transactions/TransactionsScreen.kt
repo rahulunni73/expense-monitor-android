@@ -340,8 +340,9 @@ private fun DateSectionHeader(label: String, expenseTotal: Double) {
     }
 }
 
+// Not private — reused by Reports' chart drill-down sheet for a consistent row style.
 @Composable
-private fun TransactionRow(transaction: Transaction, onClick: () -> Unit) {
+fun TransactionRow(transaction: Transaction, onClick: () -> Unit) {
     Card(
         onClick = onClick,
         modifier = Modifier

@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -26,6 +28,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -35,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -46,9 +50,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.lazycoder.expensemonitor.data.local.entity.CategoryType
+import com.lazycoder.expensemonitor.data.local.entity.Transaction
 import com.lazycoder.expensemonitor.domain.ReportGranularity
 import com.lazycoder.expensemonitor.ui.screens.reports.components.ExpenseBreakdownChart
 import com.lazycoder.expensemonitor.ui.screens.reports.components.SpendingTrendChart
+import com.lazycoder.expensemonitor.ui.screens.transactions.TransactionRow
 import com.lazycoder.expensemonitor.ui.theme.ExpenseRed
 import com.lazycoder.expensemonitor.ui.theme.IncomeGreen
 import com.lazycoder.expensemonitor.util.CurrencyFormatter
@@ -56,16 +63,20 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+private data class TransactionDrillDown(val title: String, val transactions: List<Transaction>)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReportsScreen(
     onBack: () -> Unit,
     onOpenEmiChitHistory: () -> Unit,
     onOpenBudgetPlan: () -> Unit,
+    onEditTransaction: (String) -> Unit,
     viewModel: ReportsViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsState()
     var showCustomRangeDialog by remember { mutableStateOf(false) }
+    var drillDown by remember { mutableStateOf<TransactionDrillDown?>(null) }
 
     Scaffold(
         topBar = {
@@ -109,12 +120,31 @@ fun ReportsScreen(
 
             SectionTitle("Spending Trend")
             Card(modifier = Modifier.fillMaxWidth()) {
-                SpendingTrendChart(buckets = state.trendBuckets, modifier = Modifier.padding(16.dp))
+                SpendingTrendChart(
+                    buckets = state.trendBuckets,
+                    modifier = Modifier.padding(16.dp),
+                    onBucketClick = { index ->
+                        val bucket = state.trendBuckets[index]
+                        val transactions = state.periodTransactions.filter {
+                            it.type == CategoryType.EXPENSE && it.date >= bucket.start && it.date < bucket.endExclusive
+                        }
+                        drillDown = TransactionDrillDown(bucket.label, transactions)
+                    }
+                )
             }
 
             SectionTitle("Expense Breakdown")
             Card(modifier = Modifier.fillMaxWidth()) {
-                ExpenseBreakdownChart(slices = state.breakdownSlices, modifier = Modifier.padding(16.dp))
+                ExpenseBreakdownChart(
+                    slices = state.breakdownSlices,
+                    modifier = Modifier.padding(16.dp),
+                    onCategoryClick = { categoryName ->
+                        val transactions = state.periodTransactions.filter {
+                            it.type == CategoryType.EXPENSE && it.category == categoryName
+                        }
+                        drillDown = TransactionDrillDown(categoryName, transactions)
+                    }
+                )
             }
 
             SectionTitle("EMI & Chit Burden")
@@ -138,6 +168,41 @@ fun ReportsScreen(
                 showCustomRangeDialog = false
             }
         )
+    }
+
+    drillDown?.let { drillDownState ->
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { drillDown = null },
+            sheetState = sheetState
+        ) {
+            Text(
+                drillDownState.title,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+            )
+            if (drillDownState.transactions.isEmpty()) {
+                Text(
+                    "No transactions",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)
+                )
+            } else {
+                LazyColumn {
+                    items(drillDownState.transactions, key = { it.id }) { transaction ->
+                        TransactionRow(
+                            transaction = transaction,
+                            onClick = {
+                                drillDown = null
+                                onEditTransaction(transaction.id)
+                            }
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
