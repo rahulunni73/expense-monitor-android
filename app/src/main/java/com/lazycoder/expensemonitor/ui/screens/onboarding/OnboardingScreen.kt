@@ -1,5 +1,12 @@
 package com.lazycoder.expensemonitor.ui.screens.onboarding
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -7,38 +14,51 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.lazycoder.expensemonitor.ui.components.CategoryIconBadge
+import androidx.compose.ui.unit.sp
 import com.lazycoder.expensemonitor.ui.theme.IncomeGreen
+import kotlin.math.absoluteValue
+import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private const val PAGE_COUNT = 4
@@ -68,11 +88,23 @@ fun OnboardingScreen(onFinished: () -> Unit) {
             }
 
             HorizontalPager(state = pagerState, modifier = Modifier.weight(1f)) { page ->
-                when (page) {
-                    0 -> WelcomePage()
-                    1 -> TransactionsPage()
-                    2 -> EmiPage()
-                    else -> OverviewPage()
+                // Neighboring pages ease down in scale/opacity as they slide off-center,
+                // so the swipe itself feels alive rather than a flat page-snap.
+                val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction)
+                    .absoluteValue
+                    .coerceIn(0f, 1f)
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .scale(1f - pageOffset * 0.15f)
+                        .alpha(1f - pageOffset * 0.6f)
+                ) {
+                    when (page) {
+                        0 -> WelcomePage()
+                        1 -> TransactionsPage()
+                        2 -> EmiPage()
+                        else -> OverviewPage()
+                    }
                 }
             }
 
@@ -122,163 +154,507 @@ private fun PageIndicator(pageCount: Int, currentPage: Int, modifier: Modifier =
     }
 }
 
-@Composable
-private fun OnboardingPageScaffold(
-    headline: String,
-    subtext: String,
-    illustration: @Composable () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        illustration()
-        Spacer(modifier = Modifier.height(40.dp))
-        Text(
-            text = headline,
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(
-            text = subtext,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-    }
-}
-
+/** Stitch-designed page 1 (AI Studio) — a pulsing ₹ badge over a soft accent glow, with
+ * a two-line split-color headline. Retonaled from Stitch's original light "natural
+ * tones" palette to this app's real theme tokens so it follows whichever preset/light-
+ * dark mode the user has selected, instead of always rendering a fixed hardcoded look. */
 @Composable
 private fun WelcomePage() {
-    OnboardingPageScaffold(
-        headline = "Master Your Money",
-        subtext = "Track your income, expenses, and everything in between — simply and privately."
+    val infiniteTransition = rememberInfiniteTransition(label = "pulse")
+    val scale by infiniteTransition.animateFloat(
+        initialValue = 0.95f,
+        targetValue = 1.05f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2500, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "scale"
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .padding(horizontal = 24.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.secondaryContainer,
-            modifier = Modifier.size(120.dp)
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(
-                    "₹",
-                    style = MaterialTheme.typography.displayLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(200.dp)
+                    .padding(bottom = 32.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(160.dp)
+                        .scale(scale)
+                        .background(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
+                                    Color.Transparent
+                                )
+                            ),
+                            shape = CircleShape
+                        )
+                        .blur(30.dp)
                 )
+
+                Surface(
+                    shape = RoundedCornerShape(28.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    shadowElevation = 8.dp,
+                    modifier = Modifier.size(140.dp)
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        Text(
+                            text = "₹",
+                            fontSize = 54.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "RUPEE",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 2.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
+
+            Text(
+                text = "Master Your",
+                style = MaterialTheme.typography.displayMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Text(
+                text = "Money",
+                style = MaterialTheme.typography.displayMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Text(
+                text = "Track your income, expenses, and everything in between — simply and privately.",
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                modifier = Modifier.padding(horizontal = 12.dp)
+            )
         }
     }
 }
 
+private data class LogItem(val title: String, val amount: String, val category: String)
+
+/** Stitch-designed page 2 — a loosely stacked pile of floating expense cards over a soft
+ * accent glow. Retonaled to theme tokens (was hardcoded near-identical hex already, so
+ * mostly a straight token swap). */
 @Composable
 private fun TransactionsPage() {
-    OnboardingPageScaffold(
-        headline = "Effortless Logging",
-        subtext = "Categorize and search your spending in seconds, all in one place."
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy((-8).dp)) {
-            FloatingTransactionCard(title = "Lunch", amount = "₹450", icon = "fork.knife", offsetStart = 0.dp)
-            FloatingTransactionCard(title = "Auto", amount = "₹120", icon = "car.fill", offsetStart = 24.dp)
-            FloatingTransactionCard(title = "Grocery", amount = "₹1,200", icon = "bag.fill", offsetStart = 0.dp)
-        }
-    }
-}
+    val items = listOf(
+        LogItem("Lunch", "₹450.00", "Food & Dining"),
+        LogItem("Grocery", "₹2,100.50", "Home Essentials"),
+        LogItem("Transport", "₹350.00", "Commute")
+    )
 
-@Composable
-private fun FloatingTransactionCard(title: String, amount: String, icon: String, offsetStart: Dp) {
-    Card(modifier = Modifier.padding(start = offsetStart).width(220.dp)) {
-        Row(
-            modifier = Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            CategoryIconBadge(icon = icon, size = 36.dp)
-            Text(title, modifier = Modifier.weight(1f).padding(start = 12.dp))
-            Text(amount, fontWeight = FontWeight.Bold)
-        }
-    }
-}
-
-@Composable
-private fun EmiPage() {
-    OnboardingPageScaffold(
-        headline = "Smart EMI Tracking",
-        subtext = "Stay ahead of loan payments and chit fund cycles with reminders and visual progress."
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            OnboardingRing(fraction = 0.7f, diameter = 140.dp, strokeWidth = 14.dp, color = MaterialTheme.colorScheme.primary)
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Home Loan EMI", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("₹45,000", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text("Due in 5 days", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    // Each card fades and slides up into its stacked position, staggered slightly so
+    // they settle in one after another rather than snapping in all at once.
+    val cardProgress = remember { items.map { Animatable(0f) } }
+    val slideDistancePx = with(LocalDensity.current) { 24.dp.toPx() }
+    LaunchedEffect(Unit) {
+        cardProgress.forEachIndexed { index, animatable ->
+            launch {
+                delay(index * 120L)
+                animatable.animateTo(1f, animationSpec = tween(450, easing = FastOutSlowInEasing))
             }
         }
-        Spacer(modifier = Modifier.height(20.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            OnboardingRing(fraction = 0.4f, diameter = 48.dp, strokeWidth = 6.dp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            OnboardingRing(fraction = 0.85f, diameter = 48.dp, strokeWidth = 6.dp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .padding(horizontal = 24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(230.dp)
+                    .padding(bottom = 20.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(180.dp)
+                        .background(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
+                                    Color.Transparent
+                                )
+                            )
+                        )
+                        .blur(20.dp)
+                )
+
+                Column(
+                    verticalArrangement = Arrangement.spacedBy((-14).dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    items.forEachIndexed { index, item ->
+                        val progress = cardProgress[index].value
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            tonalElevation = (6 - index * 2).dp,
+                            modifier = Modifier
+                                .fillMaxWidth(0.88f - (index * 0.04f))
+                                .height(64.dp)
+                                .offset { IntOffset(x = 0, y = ((1f - progress) * slideDistancePx).roundToInt()) }
+                                .alpha(progress)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column {
+                                    Text(
+                                        text = item.title,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = item.category,
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Text(
+                                    text = item.amount,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Text(
+                text = "Effortless Logging",
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground,
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Text(
+                text = "Categorize and search your spending in seconds, all in one place.",
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+            )
         }
     }
 }
 
+/** Stitch-designed page 3 — a single progress ring with a "Syncing" status pill.
+ * Retonaled to theme tokens. */
 @Composable
-private fun OnboardingRing(fraction: Float, diameter: Dp, strokeWidth: Dp, color: Color) {
-    val trackColor = MaterialTheme.colorScheme.surfaceVariant
-    Canvas(modifier = Modifier.size(diameter)) {
-        val stroke = strokeWidth.toPx()
-        val arcSize = Size(size.width - stroke, size.height - stroke)
-        val topLeft = Offset(stroke / 2f, stroke / 2f)
-        drawArc(
-            color = trackColor,
-            startAngle = -90f,
-            sweepAngle = 360f,
-            useCenter = false,
-            topLeft = topLeft,
-            size = arcSize,
-            style = Stroke(width = stroke, cap = StrokeCap.Round)
-        )
-        drawArc(
-            color = color,
-            startAngle = -90f,
-            sweepAngle = 360f * fraction.coerceIn(0f, 1f),
-            useCenter = false,
-            topLeft = topLeft,
-            size = arcSize,
-            style = Stroke(width = stroke, cap = StrokeCap.Round)
-        )
+private fun EmiPage() {
+    // Ring fills in from 0° on appear instead of snapping in already at 72%.
+    val sweepProgress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        sweepProgress.animateTo(1f, animationSpec = tween(1200, easing = FastOutSlowInEasing))
+    }
+
+    val dotPulseTransition = rememberInfiniteTransition(label = "syncingDotPulse")
+    val dotAlpha by dotPulseTransition.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(900, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "dotAlpha"
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .padding(horizontal = 24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(220.dp)
+                    .padding(bottom = 24.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 8.dp, end = 8.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .alpha(dotAlpha)
+                                .background(MaterialTheme.colorScheme.primary, shape = CircleShape)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Syncing",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                val trackColor = MaterialTheme.colorScheme.surfaceVariant
+                val fillColor = MaterialTheme.colorScheme.primary
+                Canvas(modifier = Modifier.size(150.dp)) {
+                    drawArc(
+                        color = trackColor,
+                        startAngle = 0f,
+                        sweepAngle = 360f,
+                        useCenter = false,
+                        style = Stroke(width = 12.dp.toPx(), cap = StrokeCap.Round)
+                    )
+                    drawArc(
+                        color = fillColor,
+                        startAngle = -90f,
+                        sweepAngle = 260f * sweepProgress.value,
+                        useCenter = false,
+                        style = Stroke(width = 12.dp.toPx(), cap = StrokeCap.Round)
+                    )
+                }
+
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "72%",
+                        fontSize = 32.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Text(
+                        text = "EMI PAID",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 1.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Text(
+                text = "Smart EMI Tracking",
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground,
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Text(
+                text = "Stay ahead of loan payments and chit fund cycles with reminders and visual progress.",
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+            )
+        }
     }
 }
+
+/** Stitch-designed page 4 — a glass-style balance card with a trend pill and a mini bar
+ * chart. Retonaled to theme tokens; the trend pill uses IncomeGreen (this app's shared
+ * income color) rather than Stitch's own hardcoded green, matching how BalanceChip
+ * elsewhere in the app builds a translucent color container. */
+private val OverviewBarTargets = listOf(0.4f, 0.65f, 0.45f, 0.9f, 0.75f, 0.55f, 1.0f)
 
 @Composable
 private fun OverviewPage() {
-    OnboardingPageScaffold(
-        headline = "Your Financial Radar",
-        subtext = "Home gives you an instant read on your balances, obligations, and reports."
-    ) {
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    "TOTAL BALANCE",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    "₹4,82,500",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    "+12.4% this month",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = IncomeGreen,
-                    fontWeight = FontWeight.Bold
-                )
+    // Bars grow from 0 up to their target height, staggered left to right, instead of
+    // appearing already at full height.
+    val barProgress = remember { OverviewBarTargets.map { Animatable(0f) } }
+    LaunchedEffect(Unit) {
+        barProgress.forEachIndexed { index, animatable ->
+            launch {
+                delay(index * 60L)
+                animatable.animateTo(OverviewBarTargets[index], animationSpec = tween(500, easing = FastOutSlowInEasing))
             }
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .padding(horizontal = 24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(220.dp)
+                    .padding(bottom = 24.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(200.dp)
+                        .background(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
+                                    Color.Transparent
+                                )
+                            )
+                        )
+                        .blur(24.dp)
+                )
+
+                Card(
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth(0.9f)
+                        .height(180.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text(
+                                    text = "TOTAL BALANCE",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = 1.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = "₹4,82,500",
+                                    fontSize = 28.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = IncomeGreen.copy(alpha = 0.15f)
+                            ) {
+                                Text(
+                                    text = "+12.4% this month",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = IncomeGreen,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(60.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Bottom
+                        ) {
+                            barProgress.forEach { animatable ->
+                                Box(
+                                    modifier = Modifier
+                                        .width(18.dp)
+                                        .fillMaxHeight(animatable.value.coerceAtLeast(0.01f))
+                                        .background(
+                                            brush = Brush.verticalGradient(
+                                                colors = listOf(
+                                                    MaterialTheme.colorScheme.primary,
+                                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
+                                                )
+                                            ),
+                                            shape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)
+                                        )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Text(
+                text = "Your Financial Radar",
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground,
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Text(
+                text = "Home gives you an instant read on your balances, obligations, and reports.",
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+            )
         }
     }
 }
