@@ -3,6 +3,7 @@ package com.lazycoder.expensemonitor.ui.screens.home
 import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.lazycoder.expensemonitor.data.local.entity.Category
 import com.lazycoder.expensemonitor.data.local.entity.CategoryType
 import com.lazycoder.expensemonitor.data.local.entity.ChitFund
 import com.lazycoder.expensemonitor.data.local.entity.Debt
@@ -12,13 +13,18 @@ import com.lazycoder.expensemonitor.data.local.entity.LoanType
 import com.lazycoder.expensemonitor.data.local.entity.Transaction
 import com.lazycoder.expensemonitor.data.local.entity.remainingAmount
 import com.lazycoder.expensemonitor.data.preferences.UserPreferencesRepository
+import com.lazycoder.expensemonitor.data.repository.CategoryRepository
 import com.lazycoder.expensemonitor.data.repository.ChitFundRepository
 import com.lazycoder.expensemonitor.data.repository.DebtRepository
 import com.lazycoder.expensemonitor.data.repository.LoanRepository
 import com.lazycoder.expensemonitor.data.repository.TransactionRepository
+import com.lazycoder.expensemonitor.domain.BudgetPeriod
+import com.lazycoder.expensemonitor.domain.InstallmentScheduler
 import com.lazycoder.expensemonitor.domain.ReportGranularity
 import com.lazycoder.expensemonitor.domain.ReportPeriod
 import com.lazycoder.expensemonitor.domain.dueThisMonth
+import com.lazycoder.expensemonitor.domain.nextDueContribution
+import com.lazycoder.expensemonitor.domain.nextDueInstallment
 import com.lazycoder.expensemonitor.profile.ProfilePhotoStorage
 import com.lazycoder.expensemonitor.util.initialsFor
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -52,7 +58,28 @@ data class HomeUiState(
     val chitFundPaid: Double = 0.0,
     val debtsTabEnabled: Boolean = false,
     val owedToMeTotal: Double = 0.0,
-    val owedByMeTotal: Double = 0.0
+    val owedByMeTotal: Double = 0.0,
+    val cardNetBalanceEnabled: Boolean = true,
+    val cardSpentTodayEnabled: Boolean = true,
+    val cardEmiChitEnabled: Boolean = true,
+    val cardDebtsEnabled: Boolean = true,
+    val cardTodayVsAverageEnabled: Boolean = true,
+    val cardTopCategoryEnabled: Boolean = true,
+    val cardUpcomingDueEnabled: Boolean = true,
+    val cardBudgetPaceEnabled: Boolean = true,
+    val dailyAverageExpense: Double = 0.0,
+    val topCategoryName: String? = null,
+    val topCategoryIcon: String? = null,
+    val topCategoryAmount: Double = 0.0,
+    // Null when last month has no spend in this category to compare against.
+    val topCategoryTrendPercent: Double? = null,
+    val upcomingDueName: String? = null,
+    val upcomingDueAmount: Double = 0.0,
+    val upcomingDueDaysAway: Int? = null,
+    val hasBudgetPlan: Boolean = false,
+    val budgetSpent: Double = 0.0,
+    val budgetTotal: Double = 0.0,
+    val budgetFraction: Float = 0f
 ) {
     val greetingName: String get() = displayName ?: "Welcome"
 }
@@ -61,10 +88,22 @@ private data class HomeData(
     val transactions: List<Transaction>,
     val loans: List<Loan>,
     val chitFunds: List<ChitFund>,
-    val debts: List<Debt>
+    val debts: List<Debt>,
+    val categories: List<Category>
 )
 
-private data class HomeSettings(val debtsTabEnabled: Boolean, val displayName: String?)
+private data class HomeSettings(val debtsTabEnabled: Boolean, val displayName: String?, val budgetPeriod: BudgetPeriod?)
+
+private data class HomeCardTogglesA(val netBalance: Boolean, val spentToday: Boolean, val emiChit: Boolean, val debts: Boolean)
+
+private data class HomeCardTogglesB(
+    val todayVsAverage: Boolean,
+    val topCategory: Boolean,
+    val upcomingDue: Boolean,
+    val budgetPace: Boolean
+)
+
+private data class HomeCardToggles(val a: HomeCardTogglesA, val b: HomeCardTogglesB)
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
@@ -72,6 +111,7 @@ class HomeViewModel @Inject constructor(
     loanRepository: LoanRepository,
     chitFundRepository: ChitFundRepository,
     debtRepository: DebtRepository,
+    categoryRepository: CategoryRepository,
     userPreferencesRepository: UserPreferencesRepository,
     private val profilePhotoStorage: ProfilePhotoStorage
 ) : ViewModel() {
@@ -87,12 +127,45 @@ class HomeViewModel @Inject constructor(
             loanRepository.observeAll(),
             chitFundRepository.observeAll(),
             debtRepository.observeAll(),
+            categoryRepository.observeAll(),
             ::HomeData
         ),
-        combine(userPreferencesRepository.debtsTabEnabled, userPreferencesRepository.displayName, ::HomeSettings),
+        combine(
+            userPreferencesRepository.debtsTabEnabled,
+            userPreferencesRepository.displayName,
+            userPreferencesRepository.budgetPeriod,
+            ::HomeSettings
+        ),
+        combine(
+            combine(
+                userPreferencesRepository.homeCardNetBalanceEnabled,
+                userPreferencesRepository.homeCardSpentTodayEnabled,
+                userPreferencesRepository.homeCardEmiChitEnabled,
+                userPreferencesRepository.homeCardDebtsEnabled,
+                ::HomeCardTogglesA
+            ),
+            combine(
+                userPreferencesRepository.homeCardTodayVsAverageEnabled,
+                userPreferencesRepository.homeCardTopCategoryEnabled,
+                userPreferencesRepository.homeCardUpcomingDueEnabled,
+                userPreferencesRepository.homeCardBudgetPaceEnabled,
+                ::HomeCardTogglesB
+            ),
+            ::HomeCardToggles
+        ),
         _photoRefreshTrigger
-    ) { data, settings, _ ->
-        buildState(data.transactions, data.loans, data.chitFunds, data.debts, settings.debtsTabEnabled, settings.displayName)
+    ) { data, settings, toggles, _ ->
+        buildState(
+            data.transactions,
+            data.loans,
+            data.chitFunds,
+            data.debts,
+            data.categories,
+            settings.debtsTabEnabled,
+            settings.displayName,
+            settings.budgetPeriod,
+            toggles
+        )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -108,8 +181,11 @@ class HomeViewModel @Inject constructor(
         loans: List<Loan>,
         chitFunds: List<ChitFund>,
         debts: List<Debt>,
+        categories: List<Category>,
         debtsTabEnabled: Boolean,
-        displayName: String?
+        displayName: String?,
+        budgetPeriod: BudgetPeriod?,
+        toggles: HomeCardToggles
     ): HomeUiState {
         // Scoped to the real current calendar month — a deliberate deviation from
         // spec's original "all transactions ever" wording for this card, chosen so the
@@ -152,6 +228,65 @@ class HomeViewModel @Inject constructor(
             .filter { it.linkedChitFundId != null }
             .sumOf { it.amount }
 
+        // Days elapsed so far this month (at least 1) — divisor for the "today vs.
+        // average" comparison, so a mid-month average isn't diluted by future days.
+        val dayOfMonth = today.get(Calendar.DAY_OF_MONTH)
+        val dailyAverageExpense = if (dayOfMonth > 0) totalExpense / dayOfMonth else 0.0
+
+        val categoryIconByName = categories.associate { it.name to it.icon }
+        val expenseByCategoryThisMonth = currentMonthTransactions
+            .filter { it.type == CategoryType.EXPENSE }
+            .groupBy { it.category }
+            .mapValues { (_, txns) -> txns.sumOf { it.amount } }
+        val topCategoryEntry = expenseByCategoryThisMonth.maxByOrNull { it.value }
+        val previousMonthAmountForTopCategory = topCategoryEntry?.let { (name, _) ->
+            transactions
+                .filter {
+                    it.type == CategoryType.EXPENSE && it.category == name &&
+                        it.date >= currentMonth.previousStart && it.date < currentMonth.previousEndExclusive
+                }
+                .sumOf { it.amount }
+        } ?: 0.0
+        val topCategoryTrendPercent = if (topCategoryEntry != null && previousMonthAmountForTopCategory > 0) {
+            ((topCategoryEntry.value - previousMonthAmountForTopCategory) / previousMonthAmountForTopCategory) * 100.0
+        } else {
+            null
+        }
+
+        // Soonest not-yet-paid installment across every loan, credit card, and chit
+        // fund — "Upcoming Due" only ever shows the single closest one, not a full list.
+        val startOfToday = startOfDay(Date())
+        data class UpcomingCandidate(val name: String, val amount: Double, val dueDate: Date)
+        val loanCandidates = loans.mapNotNull { loan ->
+            val next = loan.nextDueInstallment ?: return@mapNotNull null
+            UpcomingCandidate(loan.name, loan.installmentAmount, InstallmentScheduler.dueDate(loan.startDate, next))
+        }
+        val chitFundCandidates = chitFunds.mapNotNull { chitFund ->
+            val next = chitFund.nextDueContribution ?: return@mapNotNull null
+            UpcomingCandidate(chitFund.name, chitFund.monthlyContribution, InstallmentScheduler.dueDate(chitFund.startDate, next))
+        }
+        val upcoming = (loanCandidates + chitFundCandidates).minByOrNull { it.dueDate }
+
+        val budgetedCategories = categories.filter { it.type == CategoryType.EXPENSE && it.budgetAmount != null }
+        val hasBudgetPlan = budgetPeriod != null && budgetedCategories.isNotEmpty()
+        val budgetRange = if (budgetPeriod == BudgetPeriod.YEAR) {
+            ReportPeriod.rangeFor(ReportGranularity.YEAR, Date())
+        } else {
+            currentMonth
+        }
+        val budgetPeriodTransactions = if (budgetRange === currentMonth) {
+            currentMonthTransactions
+        } else {
+            transactions.filter { it.date >= budgetRange.start && it.date < budgetRange.endExclusive }
+        }
+        val spentByBudgetedCategory = budgetPeriodTransactions
+            .filter { it.type == CategoryType.EXPENSE }
+            .groupBy { it.category }
+            .mapValues { (_, txns) -> txns.sumOf { it.amount } }
+        val budgetSpent = budgetedCategories.sumOf { spentByBudgetedCategory[it.name] ?: 0.0 }
+        val budgetTotal = budgetedCategories.sumOf { it.budgetAmount ?: 0.0 }
+        val budgetFraction = if (budgetTotal > 0) (budgetSpent / budgetTotal).toFloat() else 0f
+
         return HomeUiState(
             greetingPrefix = currentGreetingPrefix(),
             displayName = displayName,
@@ -173,7 +308,27 @@ class HomeViewModel @Inject constructor(
             chitFundPaid = chitFundPaidThisMonth,
             debtsTabEnabled = debtsTabEnabled,
             owedToMeTotal = unsettledDebts.filter { it.direction == DebtDirection.OWED_TO_ME }.sumOf { it.remainingAmount },
-            owedByMeTotal = unsettledDebts.filter { it.direction == DebtDirection.OWED_BY_ME }.sumOf { it.remainingAmount }
+            owedByMeTotal = unsettledDebts.filter { it.direction == DebtDirection.OWED_BY_ME }.sumOf { it.remainingAmount },
+            cardNetBalanceEnabled = toggles.a.netBalance,
+            cardSpentTodayEnabled = toggles.a.spentToday,
+            cardEmiChitEnabled = toggles.a.emiChit,
+            cardDebtsEnabled = toggles.a.debts,
+            cardTodayVsAverageEnabled = toggles.b.todayVsAverage,
+            cardTopCategoryEnabled = toggles.b.topCategory,
+            cardUpcomingDueEnabled = toggles.b.upcomingDue,
+            cardBudgetPaceEnabled = toggles.b.budgetPace,
+            dailyAverageExpense = dailyAverageExpense,
+            topCategoryName = topCategoryEntry?.key,
+            topCategoryIcon = topCategoryEntry?.key?.let { categoryIconByName[it] },
+            topCategoryAmount = topCategoryEntry?.value ?: 0.0,
+            topCategoryTrendPercent = topCategoryTrendPercent,
+            upcomingDueName = upcoming?.name,
+            upcomingDueAmount = upcoming?.amount ?: 0.0,
+            upcomingDueDaysAway = upcoming?.let { ((startOfDay(it.dueDate).time - startOfToday.time) / DAY_MILLIS).toInt() },
+            hasBudgetPlan = hasBudgetPlan,
+            budgetSpent = budgetSpent,
+            budgetTotal = budgetTotal,
+            budgetFraction = budgetFraction
         )
     }
 }
@@ -186,3 +341,13 @@ private fun currentGreetingPrefix(): String {
         else -> "Good evening"
     }
 }
+
+private const val DAY_MILLIS = 86_400_000L
+
+private fun startOfDay(date: Date): Date = Calendar.getInstance().apply {
+    time = date
+    set(Calendar.HOUR_OF_DAY, 0)
+    set(Calendar.MINUTE, 0)
+    set(Calendar.SECOND, 0)
+    set(Calendar.MILLISECOND, 0)
+}.time

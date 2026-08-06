@@ -23,4 +23,13 @@ object PreferenceKeys {
 
     val HAS_MIGRATED_CATEGORY_TAXONOMY_V1 = booleanPreferencesKey("has_migrated_category_taxonomy_v1")
     val HAS_REMOVED_STAFF_SALARIES_CATEGORY_V1 = booleanPreferencesKey("has_removed_staff_salaries_category_v1")
+
+    val HOME_CARD_NET_BALANCE_ENABLED = booleanPreferencesKey("home_card_net_balance_enabled")
+    val HOME_CARD_SPENT_TODAY_ENABLED = booleanPreferencesKey("home_card_spent_today_enabled")
+    val HOME_CARD_EMI_CHIT_ENABLED = booleanPreferencesKey("home_card_emi_chit_enabled")
+    val HOME_CARD_DEBTS_ENABLED = booleanPreferencesKey("home_card_debts_enabled")
+    val HOME_CARD_TODAY_VS_AVERAGE_ENABLED = booleanPreferencesKey("home_card_today_vs_average_enabled")
+    val HOME_CARD_TOP_CATEGORY_ENABLED = booleanPreferencesKey("home_card_top_category_enabled")
+    val HOME_CARD_UPCOMING_DUE_ENABLED = booleanPreferencesKey("home_card_upcoming_due_enabled")
+    val HOME_CARD_BUDGET_PACE_ENABLED = booleanPreferencesKey("home_card_budget_pace_enabled")
 }

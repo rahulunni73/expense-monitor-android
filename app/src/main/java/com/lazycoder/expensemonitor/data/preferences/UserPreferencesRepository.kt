@@ -64,6 +64,32 @@ class UserPreferencesRepository @Inject constructor(
     val hasRemovedStaffSalariesCategoryV1: Flow<Boolean> =
         dataStore.data.map { it[PreferenceKeys.HAS_REMOVED_STAFF_SALARIES_CATEGORY_V1] ?: false }
 
+    // All default true — every Home card (existing and newly suggested) starts visible so
+    // the user sees what's available before deciding to hide any of them in Settings.
+    val homeCardNetBalanceEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.HOME_CARD_NET_BALANCE_ENABLED] ?: true }
+
+    val homeCardSpentTodayEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.HOME_CARD_SPENT_TODAY_ENABLED] ?: true }
+
+    val homeCardEmiChitEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.HOME_CARD_EMI_CHIT_ENABLED] ?: true }
+
+    val homeCardDebtsEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.HOME_CARD_DEBTS_ENABLED] ?: true }
+
+    val homeCardTodayVsAverageEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.HOME_CARD_TODAY_VS_AVERAGE_ENABLED] ?: true }
+
+    val homeCardTopCategoryEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.HOME_CARD_TOP_CATEGORY_ENABLED] ?: true }
+
+    val homeCardUpcomingDueEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.HOME_CARD_UPCOMING_DUE_ENABLED] ?: true }
+
+    val homeCardBudgetPaceEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.HOME_CARD_BUDGET_PACE_ENABLED] ?: true }
+
     suspend fun setHasSeenOnboarding(value: Boolean) {
         dataStore.edit { it[PreferenceKeys.HAS_SEEN_ONBOARDING] = value }
     }
@@ -123,5 +149,37 @@ class UserPreferencesRepository @Inject constructor(
 
     suspend fun setHasRemovedStaffSalariesCategoryV1(value: Boolean) {
         dataStore.edit { it[PreferenceKeys.HAS_REMOVED_STAFF_SALARIES_CATEGORY_V1] = value }
+    }
+
+    suspend fun setHomeCardNetBalanceEnabled(value: Boolean) {
+        dataStore.edit { it[PreferenceKeys.HOME_CARD_NET_BALANCE_ENABLED] = value }
+    }
+
+    suspend fun setHomeCardSpentTodayEnabled(value: Boolean) {
+        dataStore.edit { it[PreferenceKeys.HOME_CARD_SPENT_TODAY_ENABLED] = value }
+    }
+
+    suspend fun setHomeCardEmiChitEnabled(value: Boolean) {
+        dataStore.edit { it[PreferenceKeys.HOME_CARD_EMI_CHIT_ENABLED] = value }
+    }
+
+    suspend fun setHomeCardDebtsEnabled(value: Boolean) {
+        dataStore.edit { it[PreferenceKeys.HOME_CARD_DEBTS_ENABLED] = value }
+    }
+
+    suspend fun setHomeCardTodayVsAverageEnabled(value: Boolean) {
+        dataStore.edit { it[PreferenceKeys.HOME_CARD_TODAY_VS_AVERAGE_ENABLED] = value }
+    }
+
+    suspend fun setHomeCardTopCategoryEnabled(value: Boolean) {
+        dataStore.edit { it[PreferenceKeys.HOME_CARD_TOP_CATEGORY_ENABLED] = value }
+    }
+
+    suspend fun setHomeCardUpcomingDueEnabled(value: Boolean) {
+        dataStore.edit { it[PreferenceKeys.HOME_CARD_UPCOMING_DUE_ENABLED] = value }
+    }
+
+    suspend fun setHomeCardBudgetPaceEnabled(value: Boolean) {
+        dataStore.edit { it[PreferenceKeys.HOME_CARD_BUDGET_PACE_ENABLED] = value }
     }
 }

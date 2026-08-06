@@ -163,6 +163,43 @@ fun SettingsScreen(
                 }
             }
 
+            SectionHeader("Home Screen Cards")
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column {
+                    SettingsRow(label = "Net Balance") {
+                        Switch(checked = state.homeCardNetBalanceEnabled, onCheckedChange = viewModel::onHomeCardNetBalanceToggled)
+                    }
+                    HorizontalDivider()
+                    SettingsRow(label = "Spent Today") {
+                        Switch(checked = state.homeCardSpentTodayEnabled, onCheckedChange = viewModel::onHomeCardSpentTodayToggled)
+                    }
+                    HorizontalDivider()
+                    SettingsRow(label = "EMI & Chit Funds") {
+                        Switch(checked = state.homeCardEmiChitEnabled, onCheckedChange = viewModel::onHomeCardEmiChitToggled)
+                    }
+                    HorizontalDivider()
+                    SettingsRow(label = "Debts") {
+                        Switch(checked = state.homeCardDebtsEnabled, onCheckedChange = viewModel::onHomeCardDebtsToggled)
+                    }
+                    HorizontalDivider()
+                    SettingsRow(label = "Today vs. Average") {
+                        Switch(checked = state.homeCardTodayVsAverageEnabled, onCheckedChange = viewModel::onHomeCardTodayVsAverageToggled)
+                    }
+                    HorizontalDivider()
+                    SettingsRow(label = "Top Category") {
+                        Switch(checked = state.homeCardTopCategoryEnabled, onCheckedChange = viewModel::onHomeCardTopCategoryToggled)
+                    }
+                    HorizontalDivider()
+                    SettingsRow(label = "Upcoming Due") {
+                        Switch(checked = state.homeCardUpcomingDueEnabled, onCheckedChange = viewModel::onHomeCardUpcomingDueToggled)
+                    }
+                    HorizontalDivider()
+                    SettingsRow(label = "Budget Pace") {
+                        Switch(checked = state.homeCardBudgetPaceEnabled, onCheckedChange = viewModel::onHomeCardBudgetPaceToggled)
+                    }
+                }
+            }
+
             SectionHeader("Notifications")
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column {
