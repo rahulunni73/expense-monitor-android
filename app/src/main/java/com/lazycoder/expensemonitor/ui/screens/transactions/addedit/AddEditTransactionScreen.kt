@@ -190,9 +190,10 @@ fun AddEditTransactionScreen(
                 }
             }
 
-            // Stage 2: amount + note + keypad — fixed at the bottom, only revealed once
-            // a category is selected.
-            AnimatedVisibility(visible = state.selectedCategory != null) {
+            // Stage 2: amount + note + keypad — fixed at the bottom, revealed once a
+            // category is selected, or once a voice transcript has been applied (which
+            // can populate amount/note without ever matching a category).
+            AnimatedVisibility(visible = state.selectedCategory != null || state.hasAppliedVoiceEntry) {
                 Column {
                     Text(
                         text = "₹${state.displayAmount}",

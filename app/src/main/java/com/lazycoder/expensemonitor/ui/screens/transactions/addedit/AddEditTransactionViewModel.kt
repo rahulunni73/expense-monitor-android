@@ -30,7 +30,12 @@ data class AddEditTransactionUiState(
     val allCategories: List<Category> = emptyList(),
     val selectedCategory: Category? = null,
     val date: Date = Date(),
-    val note: String = ""
+    val note: String = "",
+    // Voice entry can populate amount/note without ever matching a category (pure
+    // keyword matching, no fallback guess) — this keeps the amount/note/keypad section
+    // visible so the user can review what was captured and still pick a category from
+    // the still-visible grid above, instead of getting stuck on an apparently-blank screen.
+    val hasAppliedVoiceEntry: Boolean = false
 ) {
     val categoriesForType: List<Category>
         get() = allCategories.filter { it.type == type }.sortedBy { it.name }
@@ -172,7 +177,8 @@ class AddEditTransactionViewModel @Inject constructor(
                 firstOperand = null,
                 selectedCategory = result.category,
                 note = result.note,
-                date = Date()
+                date = Date(),
+                hasAppliedVoiceEntry = true
             )
         }
     }
