@@ -6,6 +6,9 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.lazycoder.expensemonitor.data.local.entity.ChitFund
 import com.lazycoder.expensemonitor.data.repository.ChitFundRepository
+import com.lazycoder.expensemonitor.domain.ChitDueDateMode
+import com.lazycoder.expensemonitor.domain.ChitWeekOfMonth
+import com.lazycoder.expensemonitor.domain.ChitWeekdayDueDateCalculator
 import com.lazycoder.expensemonitor.navigation.RootDestination
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,6 +16,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.Calendar
 import java.util.Date
 import java.util.UUID
 import javax.inject.Inject
@@ -26,6 +30,9 @@ data class AddEditChitFundUiState(
     val chitValue: String = "",
     val numberOfMonths: String = "",
     val startDate: Date = Date(),
+    val dueDateMode: ChitDueDateMode = ChitDueDateMode.FIXED_DATE,
+    val dueDateWeekday: Int = Calendar.SUNDAY,
+    val dueDateWeekOfMonth: ChitWeekOfMonth = ChitWeekOfMonth.SECOND,
     val hasPayout: Boolean = false,
     val payoutMonth: String = "",
     val discountBidAmount: String = ""
@@ -47,6 +54,25 @@ data class AddEditChitFundUiState(
             val discount = discountBidAmount.toDoubleOrNull() ?: 0.0
             val commission = commissionAmount.toDoubleOrNull() ?: 0.0
             return (chit - discount - commission).coerceAtLeast(0.0)
+        }
+
+    /** The actual first-installment due date that gets saved. In FIXED_DATE mode this is
+     * just whatever date the user picked. In WEEKDAY_PATTERN mode, `startDate` is only
+     * ever used as a "which month" anchor (its day-of-month is ignored) — the real date
+     * is resolved fresh from the weekday/week-of-month pick, so it always lands on the
+     * right day even though the raw date picker UI doesn't expose that day directly. */
+    val resolvedStartDate: Date
+        get() = when (dueDateMode) {
+            ChitDueDateMode.FIXED_DATE -> startDate
+            ChitDueDateMode.WEEKDAY_PATTERN -> {
+                val anchor = Calendar.getInstance().apply { time = startDate }
+                ChitWeekdayDueDateCalculator.dueDate(
+                    anchor.get(Calendar.YEAR),
+                    anchor.get(Calendar.MONTH),
+                    dueDateWeekday,
+                    dueDateWeekOfMonth
+                )
+            }
         }
 }
 
@@ -76,6 +102,9 @@ class AddEditChitFundViewModel @Inject constructor(
                         chitValue = formatAmount(existing.chitValue),
                         numberOfMonths = existing.numberOfMonths.toString(),
                         startDate = existing.startDate,
+                        dueDateMode = existing.dueDateMode,
+                        dueDateWeekday = existing.dueDateWeekday ?: Calendar.SUNDAY,
+                        dueDateWeekOfMonth = existing.dueDateWeekOfMonth ?: ChitWeekOfMonth.SECOND,
                         hasPayout = existing.payoutMonth != null,
                         payoutMonth = existing.payoutMonth?.toString() ?: "",
                         discountBidAmount = existing.discountBidAmount?.let(::formatAmount) ?: ""
@@ -113,6 +142,28 @@ class AddEditChitFundViewModel @Inject constructor(
         _uiState.update { it.copy(startDate = date) }
     }
 
+    /** Switching into weekday-pattern mode seeds Week/Weekday from whatever date is
+     * already picked, so the pickers don't jump to an unrelated default (Sunday/Second)
+     * out of nowhere — the user can still change them from there. */
+    fun onDueDateModeChanged(mode: ChitDueDateMode) {
+        _uiState.update { state ->
+            if (mode == ChitDueDateMode.WEEKDAY_PATTERN && state.dueDateMode == ChitDueDateMode.FIXED_DATE) {
+                val (weekday, weekOfMonth) = ChitWeekdayDueDateCalculator.weekdayPatternFor(state.startDate)
+                state.copy(dueDateMode = mode, dueDateWeekday = weekday, dueDateWeekOfMonth = weekOfMonth)
+            } else {
+                state.copy(dueDateMode = mode)
+            }
+        }
+    }
+
+    fun onDueDateWeekdayChanged(weekday: Int) {
+        _uiState.update { it.copy(dueDateWeekday = weekday) }
+    }
+
+    fun onDueDateWeekOfMonthChanged(weekOfMonth: ChitWeekOfMonth) {
+        _uiState.update { it.copy(dueDateWeekOfMonth = weekOfMonth) }
+    }
+
     fun onHasPayoutChanged(hasPayout: Boolean) {
         _uiState.update { it.copy(hasPayout = hasPayout) }
     }
@@ -144,7 +195,10 @@ class AddEditChitFundViewModel @Inject constructor(
                 monthlyContribution = state.monthlyContribution.toDoubleOrNull() ?: 0.0,
                 chitValue = state.chitValue.toDoubleOrNull() ?: 0.0,
                 numberOfMonths = state.numberOfMonths.toIntOrNull() ?: 0,
-                startDate = state.startDate,
+                startDate = state.resolvedStartDate,
+                dueDateMode = state.dueDateMode,
+                dueDateWeekday = if (state.dueDateMode == ChitDueDateMode.WEEKDAY_PATTERN) state.dueDateWeekday else null,
+                dueDateWeekOfMonth = if (state.dueDateMode == ChitDueDateMode.WEEKDAY_PATTERN) state.dueDateWeekOfMonth else null,
                 payoutMonth = if (state.hasPayout) state.payoutMonth.toIntOrNull() else null,
                 discountBidAmount = if (state.hasPayout) state.discountBidAmount.toDoubleOrNull() else null,
                 payoutAmount = if (state.hasPayout) state.computedPayoutAmount else null

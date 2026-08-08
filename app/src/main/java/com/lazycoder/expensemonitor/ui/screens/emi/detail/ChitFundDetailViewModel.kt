@@ -6,9 +6,9 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.lazycoder.expensemonitor.data.local.entity.ChitFund
 import com.lazycoder.expensemonitor.data.repository.ChitFundRepository
-import com.lazycoder.expensemonitor.domain.InstallmentScheduler
 import com.lazycoder.expensemonitor.domain.InstallmentStatus
 import com.lazycoder.expensemonitor.domain.MarkInstallmentPaidUseCase
+import com.lazycoder.expensemonitor.domain.dueDateFor
 import com.lazycoder.expensemonitor.domain.endDate
 import com.lazycoder.expensemonitor.domain.hasReceivedPayout
 import com.lazycoder.expensemonitor.domain.isCompleted
@@ -47,7 +47,7 @@ data class ChitFundDetailUiState(val chitFund: ChitFund? = null) {
             (1..current.numberOfMonths).map { number ->
                 InstallmentRow(
                     number = number,
-                    dueDate = InstallmentScheduler.dueDate(current.startDate, number),
+                    dueDate = current.dueDateFor(number),
                     status = current.statusForInstallment(number)
                 )
             }

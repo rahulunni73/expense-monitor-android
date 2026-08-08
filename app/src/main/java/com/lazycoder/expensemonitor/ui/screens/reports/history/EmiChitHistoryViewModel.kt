@@ -9,6 +9,7 @@ import com.lazycoder.expensemonitor.data.repository.ChitFundRepository
 import com.lazycoder.expensemonitor.data.repository.LoanRepository
 import com.lazycoder.expensemonitor.data.repository.TransactionRepository
 import com.lazycoder.expensemonitor.domain.InstallmentScheduler
+import com.lazycoder.expensemonitor.domain.dueDateFor
 import com.lazycoder.expensemonitor.domain.nextDueContribution
 import com.lazycoder.expensemonitor.domain.nextDueInstallment
 import com.lazycoder.expensemonitor.domain.statusForInstallment
@@ -74,7 +75,7 @@ class EmiChitHistoryViewModel @Inject constructor(
                     name = chitFund.name,
                     subtitle = chitFund.organizer,
                     amount = chitFund.monthlyContribution,
-                    dueDate = InstallmentScheduler.dueDate(chitFund.startDate, number),
+                    dueDate = chitFund.dueDateFor(number),
                     isOverdue = chitFund.statusForInstallment(number) == InstallmentStatus.OVERDUE
                 )
             }

@@ -6,6 +6,7 @@ import com.lazycoder.expensemonitor.data.local.AppDatabase
 import com.lazycoder.expensemonitor.data.local.MIGRATION_1_2
 import com.lazycoder.expensemonitor.data.local.MIGRATION_2_3
 import com.lazycoder.expensemonitor.data.local.MIGRATION_3_4
+import com.lazycoder.expensemonitor.data.local.MIGRATION_4_5
 import com.lazycoder.expensemonitor.data.local.dao.CategoryDao
 import com.lazycoder.expensemonitor.data.local.dao.ChitFundDao
 import com.lazycoder.expensemonitor.data.local.dao.DebtDao
@@ -26,7 +27,7 @@ object DatabaseModule {
     @Singleton
     fun provideAppDatabase(@ApplicationContext context: Context): AppDatabase =
         Room.databaseBuilder(context, AppDatabase::class.java, "expense_monitor.db")
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
             .build()
 
     @Provides

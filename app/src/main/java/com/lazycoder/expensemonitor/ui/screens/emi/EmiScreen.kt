@@ -41,6 +41,7 @@ import com.lazycoder.expensemonitor.data.local.entity.ChitFund
 import com.lazycoder.expensemonitor.data.local.entity.Loan
 import com.lazycoder.expensemonitor.domain.InstallmentScheduler
 import com.lazycoder.expensemonitor.domain.InstallmentStatus
+import com.lazycoder.expensemonitor.domain.dueDateFor
 import com.lazycoder.expensemonitor.domain.nextDueContribution
 import com.lazycoder.expensemonitor.domain.nextDueInstallment
 import com.lazycoder.expensemonitor.domain.statusForInstallment
@@ -162,7 +163,7 @@ private fun LoanCard(loan: Loan, onClick: () -> Unit) {
 private fun ChitFundCard(chitFund: ChitFund, onClick: () -> Unit) {
     val next = chitFund.nextDueContribution ?: return
     val status = chitFund.statusForInstallment(next)
-    val dueDate = InstallmentScheduler.dueDate(chitFund.startDate, next)
+    val dueDate = chitFund.dueDateFor(next)
     EmiItemRow(
         name = chitFund.name,
         subtitle = chitFund.organizer,

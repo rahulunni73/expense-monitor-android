@@ -27,6 +27,6 @@ val ChitFund.dueThisMonth: Double
     get() {
         val next = nextDueContribution ?: return 0.0
         val currentMonth = ReportPeriod.rangeFor(ReportGranularity.MONTH, Date())
-        val dueDate = InstallmentScheduler.dueDate(startDate, next)
+        val dueDate = dueDateFor(next)
         return if (dueDate >= currentMonth.start && dueDate < currentMonth.endExclusive) monthlyContribution else 0.0
     }

@@ -74,7 +74,10 @@ data class ChitFundBackup(
     val penalties: List<InstallmentPenalty> = emptyList(),
     val note: String? = null,
     val commissionAmount: Double? = null,
-    val discountBidAmount: Double? = null
+    val discountBidAmount: Double? = null,
+    val dueDateMode: String = "FIXED_DATE",
+    val dueDateWeekday: Int? = null,
+    val dueDateWeekOfMonth: String? = null
 )
 
 @Serializable

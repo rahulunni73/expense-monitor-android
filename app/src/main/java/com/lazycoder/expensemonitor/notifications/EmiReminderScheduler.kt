@@ -13,6 +13,7 @@ import com.lazycoder.expensemonitor.data.repository.ChitFundRepository
 import com.lazycoder.expensemonitor.data.repository.LoanRepository
 import com.lazycoder.expensemonitor.domain.InstallmentScheduler
 import com.lazycoder.expensemonitor.domain.InstallmentStatus
+import com.lazycoder.expensemonitor.domain.dueDateFor
 import com.lazycoder.expensemonitor.domain.nextDueContribution
 import com.lazycoder.expensemonitor.domain.nextDueInstallment
 import com.lazycoder.expensemonitor.domain.statusForInstallment
@@ -116,7 +117,7 @@ class EmiReminderScheduler @Inject constructor(
                     uniqueName = "emi_reminder_chitfund_${chitFund.id}",
                     notificationId = chitFund.id.hashCode(),
                     name = chitFund.name,
-                    dueDate = InstallmentScheduler.dueDate(chitFund.startDate, number),
+                    dueDate = chitFund.dueDateFor(number),
                     status = chitFund.statusForInstallment(number),
                     schedule = schedule
                 )

@@ -8,6 +8,8 @@ import com.lazycoder.expensemonitor.data.local.entity.DebtDirection
 import com.lazycoder.expensemonitor.data.local.entity.Loan
 import com.lazycoder.expensemonitor.data.local.entity.LoanType
 import com.lazycoder.expensemonitor.data.local.entity.Transaction
+import com.lazycoder.expensemonitor.domain.ChitDueDateMode
+import com.lazycoder.expensemonitor.domain.ChitWeekOfMonth
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -119,7 +121,10 @@ fun ChitFund.toBackup(): ChitFundBackup = ChitFundBackup(
     penalties = penalties,
     note = note,
     commissionAmount = commissionAmount,
-    discountBidAmount = discountBidAmount
+    discountBidAmount = discountBidAmount,
+    dueDateMode = dueDateMode.name,
+    dueDateWeekday = dueDateWeekday,
+    dueDateWeekOfMonth = dueDateWeekOfMonth?.name
 )
 
 fun ChitFundBackup.toEntity(): ChitFund = ChitFund(
@@ -136,7 +141,10 @@ fun ChitFundBackup.toEntity(): ChitFund = ChitFund(
     penalties = penalties,
     note = note,
     commissionAmount = commissionAmount,
-    discountBidAmount = discountBidAmount
+    discountBidAmount = discountBidAmount,
+    dueDateMode = runCatching { ChitDueDateMode.valueOf(dueDateMode) }.getOrDefault(ChitDueDateMode.FIXED_DATE),
+    dueDateWeekday = dueDateWeekday,
+    dueDateWeekOfMonth = dueDateWeekOfMonth?.let { runCatching { ChitWeekOfMonth.valueOf(it) }.getOrNull() }
 )
 
 fun Debt.toBackup(): DebtBackup = DebtBackup(

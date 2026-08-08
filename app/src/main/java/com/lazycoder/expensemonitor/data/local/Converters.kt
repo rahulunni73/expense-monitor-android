@@ -6,6 +6,8 @@ import com.lazycoder.expensemonitor.data.local.entity.CategoryType
 import com.lazycoder.expensemonitor.data.local.entity.DebtDirection
 import com.lazycoder.expensemonitor.data.local.entity.InstallmentPenalty
 import com.lazycoder.expensemonitor.data.local.entity.LoanType
+import com.lazycoder.expensemonitor.domain.ChitDueDateMode
+import com.lazycoder.expensemonitor.domain.ChitWeekOfMonth
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -50,4 +52,16 @@ class Converters {
 
     @TypeConverter
     fun debtDirectionToString(direction: DebtDirection): String = direction.name
+
+    @TypeConverter
+    fun fromChitDueDateMode(value: String): ChitDueDateMode = ChitDueDateMode.valueOf(value)
+
+    @TypeConverter
+    fun chitDueDateModeToString(mode: ChitDueDateMode): String = mode.name
+
+    @TypeConverter
+    fun fromChitWeekOfMonth(value: String?): ChitWeekOfMonth? = value?.let { ChitWeekOfMonth.valueOf(it) }
+
+    @TypeConverter
+    fun chitWeekOfMonthToString(weekOfMonth: ChitWeekOfMonth?): String? = weekOfMonth?.name
 }

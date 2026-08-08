@@ -31,3 +31,16 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
         db.execSQL("ALTER TABLE chit_funds ADD COLUMN discountBidAmount REAL DEFAULT NULL")
     }
 }
+
+/** Adds ChitFund.dueDateMode/dueDateWeekday/dueDateWeekOfMonth — lets a chit fund's
+ * monthly due date be scheduled by weekday position (e.g. "2nd Sunday of every month")
+ * instead of only a fixed day-of-month. Existing rows default to FIXED_DATE, which
+ * reproduces their current "startDate + N months" behavior exactly, so no existing chit
+ * fund's due dates change as a result of this migration. */
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE chit_funds ADD COLUMN dueDateMode TEXT NOT NULL DEFAULT 'FIXED_DATE'")
+        db.execSQL("ALTER TABLE chit_funds ADD COLUMN dueDateWeekday INTEGER DEFAULT NULL")
+        db.execSQL("ALTER TABLE chit_funds ADD COLUMN dueDateWeekOfMonth TEXT DEFAULT NULL")
+    }
+}

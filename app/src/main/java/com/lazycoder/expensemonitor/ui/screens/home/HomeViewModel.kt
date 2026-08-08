@@ -22,6 +22,7 @@ import com.lazycoder.expensemonitor.domain.BudgetPeriod
 import com.lazycoder.expensemonitor.domain.InstallmentScheduler
 import com.lazycoder.expensemonitor.domain.ReportGranularity
 import com.lazycoder.expensemonitor.domain.ReportPeriod
+import com.lazycoder.expensemonitor.domain.dueDateFor
 import com.lazycoder.expensemonitor.domain.dueThisMonth
 import com.lazycoder.expensemonitor.domain.nextDueContribution
 import com.lazycoder.expensemonitor.domain.nextDueInstallment
@@ -263,7 +264,7 @@ class HomeViewModel @Inject constructor(
         }
         val chitFundCandidates = chitFunds.mapNotNull { chitFund ->
             val next = chitFund.nextDueContribution ?: return@mapNotNull null
-            UpcomingCandidate(chitFund.name, chitFund.monthlyContribution, InstallmentScheduler.dueDate(chitFund.startDate, next))
+            UpcomingCandidate(chitFund.name, chitFund.monthlyContribution, chitFund.dueDateFor(next))
         }
         val upcoming = (loanCandidates + chitFundCandidates).minByOrNull { it.dueDate }
 
