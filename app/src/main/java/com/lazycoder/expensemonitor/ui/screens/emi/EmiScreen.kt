@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.lazycoder.expensemonitor.data.local.entity.ChitFund
@@ -196,7 +197,7 @@ private fun EmiItemRow(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                 Surface(
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.secondaryContainer,
@@ -217,8 +218,13 @@ private fun EmiItemRow(
                     }
                 }
             }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(CurrencyFormatter.format(amount), fontWeight = FontWeight.Bold)
+            Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = 8.dp)) {
+                Text(
+                    CurrencyFormatter.format(amount),
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
                 val label = (if (status == InstallmentStatus.OVERDUE) "Overdue " else "Due ") + formatDateShort(dueDate)
                 Text(
                     text = label,

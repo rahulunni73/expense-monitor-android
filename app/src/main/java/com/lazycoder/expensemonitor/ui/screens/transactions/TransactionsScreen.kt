@@ -324,7 +324,10 @@ private fun DateSectionHeader(label: String, expenseTotal: Double) {
             text = label,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false)
         )
         // Expense-only, matching Home's "Spent Today" and Calendar's day-wise totals —
         // only shown when the day actually has an expense, same "no misleading zero"
@@ -332,9 +335,11 @@ private fun DateSectionHeader(label: String, expenseTotal: Double) {
         if (expenseTotal > 0) {
             Text(
                 text = CurrencyFormatter.format(expenseTotal),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                color = ExpenseRed
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Light,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                modifier = Modifier.padding(start = 8.dp)
             )
         }
     }

@@ -12,6 +12,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lazycoder.expensemonitor.ui.theme.ExpenseRed
 
@@ -29,16 +31,24 @@ fun CancelHeader(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 12.dp)
+            .padding(horizontal = 12.dp, vertical = 16.dp)
     ) {
         TextButton(onClick = onCancel,  modifier = Modifier.align(Alignment.CenterStart)) {
             Text("Cancel")
         }
+        // Reserves clearance on both sides so a long title truncates with an ellipsis
+        // instead of visually overlapping "Cancel" or the trailing action icons — the
+        // 96.dp reserve comfortably covers this app's widest case (two 48dp IconButtons).
         Text(
             text = title,
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.align(Alignment.Center)
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .align(Alignment.Center)
+                .padding(horizontal = 96.dp)
         )
         Row(
             modifier = Modifier.align(Alignment.CenterEnd),
