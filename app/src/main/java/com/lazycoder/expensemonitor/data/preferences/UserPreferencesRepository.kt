@@ -3,6 +3,7 @@ package com.lazycoder.expensemonitor.data.preferences
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import com.lazycoder.expensemonitor.domain.BackupFrequency
 import com.lazycoder.expensemonitor.domain.BudgetPeriod
 import com.lazycoder.expensemonitor.ui.theme.AppThemePreset
 import javax.inject.Inject
@@ -89,6 +90,25 @@ class UserPreferencesRepository @Inject constructor(
 
     val homeCardBudgetPaceEnabled: Flow<Boolean> =
         dataStore.data.map { it[PreferenceKeys.HOME_CARD_BUDGET_PACE_ENABLED] ?: true }
+
+    val autoBackupEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.AUTO_BACKUP_ENABLED] ?: false }
+
+    val autoBackupFrequency: Flow<BackupFrequency> =
+        dataStore.data.map { BackupFrequency.fromId(it[PreferenceKeys.AUTO_BACKUP_FREQUENCY]) }
+
+    // Off-peak default, deliberately distinct from EMI reminders' 9:00 default.
+    val autoBackupTimeHour: Flow<Int> =
+        dataStore.data.map { it[PreferenceKeys.AUTO_BACKUP_TIME_HOUR] ?: 2 }
+
+    val autoBackupTimeMinute: Flow<Int> =
+        dataStore.data.map { it[PreferenceKeys.AUTO_BACKUP_TIME_MINUTE] ?: 0 }
+
+    val autoBackupFolderUri: Flow<String?> =
+        dataStore.data.map { it[PreferenceKeys.AUTO_BACKUP_FOLDER_URI] }
+
+    val autoBackupLastSuccessAt: Flow<Long?> =
+        dataStore.data.map { it[PreferenceKeys.AUTO_BACKUP_LAST_SUCCESS_AT] }
 
     suspend fun setHasSeenOnboarding(value: Boolean) {
         dataStore.edit { it[PreferenceKeys.HAS_SEEN_ONBOARDING] = value }
@@ -181,5 +201,30 @@ class UserPreferencesRepository @Inject constructor(
 
     suspend fun setHomeCardBudgetPaceEnabled(value: Boolean) {
         dataStore.edit { it[PreferenceKeys.HOME_CARD_BUDGET_PACE_ENABLED] = value }
+    }
+
+    suspend fun setAutoBackupEnabled(value: Boolean) {
+        dataStore.edit { it[PreferenceKeys.AUTO_BACKUP_ENABLED] = value }
+    }
+
+    suspend fun setAutoBackupFrequency(frequency: BackupFrequency) {
+        dataStore.edit { it[PreferenceKeys.AUTO_BACKUP_FREQUENCY] = frequency.name }
+    }
+
+    suspend fun setAutoBackupTime(hour: Int, minute: Int) {
+        dataStore.edit {
+            it[PreferenceKeys.AUTO_BACKUP_TIME_HOUR] = hour
+            it[PreferenceKeys.AUTO_BACKUP_TIME_MINUTE] = minute
+        }
+    }
+
+    suspend fun setAutoBackupFolderUri(uri: String?) {
+        dataStore.edit {
+            if (uri == null) it.remove(PreferenceKeys.AUTO_BACKUP_FOLDER_URI) else it[PreferenceKeys.AUTO_BACKUP_FOLDER_URI] = uri
+        }
+    }
+
+    suspend fun setAutoBackupLastSuccessAt(epochMillis: Long) {
+        dataStore.edit { it[PreferenceKeys.AUTO_BACKUP_LAST_SUCCESS_AT] = epochMillis }
     }
 }

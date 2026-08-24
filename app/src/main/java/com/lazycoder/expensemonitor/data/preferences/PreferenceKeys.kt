@@ -2,6 +2,7 @@ package com.lazycoder.expensemonitor.data.preferences
 
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 
 object PreferenceKeys {
@@ -32,4 +33,11 @@ object PreferenceKeys {
     val HOME_CARD_TOP_CATEGORY_ENABLED = booleanPreferencesKey("home_card_top_category_enabled")
     val HOME_CARD_UPCOMING_DUE_ENABLED = booleanPreferencesKey("home_card_upcoming_due_enabled")
     val HOME_CARD_BUDGET_PACE_ENABLED = booleanPreferencesKey("home_card_budget_pace_enabled")
+
+    val AUTO_BACKUP_ENABLED = booleanPreferencesKey("auto_backup_enabled")
+    val AUTO_BACKUP_FREQUENCY = stringPreferencesKey("auto_backup_frequency")
+    val AUTO_BACKUP_TIME_HOUR = intPreferencesKey("auto_backup_time_hour")
+    val AUTO_BACKUP_TIME_MINUTE = intPreferencesKey("auto_backup_time_minute")
+    val AUTO_BACKUP_FOLDER_URI = stringPreferencesKey("auto_backup_folder_uri")
+    val AUTO_BACKUP_LAST_SUCCESS_AT = longPreferencesKey("auto_backup_last_success_at")
 }

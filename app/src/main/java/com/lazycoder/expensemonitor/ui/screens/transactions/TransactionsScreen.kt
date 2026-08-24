@@ -145,7 +145,10 @@ private fun TransactionsHeader(
             // Only shown once a day is selected — the only way back to the whole month
             // otherwise was reopening the month/year picker or navigating to Calendar.
             // Kept away from the big date label below so it never crowds that text.
-            if (state.selectedDay != null) {
+            // Hidden during an all-time search: MonthSummaryRow's headerLabel already
+            // reads "All Time" then, and this pill's clear action only clears the day,
+            // not the broader all-time scope.
+            if (state.selectedDay != null && !state.searchAllTime) {
                 Surface(
                     shape = RoundedCornerShape(50),
                     color = MaterialTheme.colorScheme.surfaceVariant,

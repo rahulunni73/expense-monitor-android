@@ -18,12 +18,19 @@ import com.lazycoder.expensemonitor.data.local.entity.Loan
 import com.lazycoder.expensemonitor.data.local.entity.Transaction
 import com.lazycoder.expensemonitor.data.preferences.UserPreferencesRepository
 import com.lazycoder.expensemonitor.ui.theme.AppThemePreset
+import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.first
+import kotlinx.serialization.json.Json
 
 data class BackupExport(val data: BackupData, val startDate: Date, val endDate: Date)
+
+data class ExportedBackup(val filename: String, val json: String)
+
+private val exportJsonFormat = Json { prettyPrint = true; ignoreUnknownKeys = true }
 
 /** No interface — nothing here needs swapping out, same pragmatic call already made for
  * MarkInstallmentPaidUseCase (Phase 4) and EmiReminderScheduler (Phase 8). */
@@ -56,6 +63,15 @@ class BackupRepository @Inject constructor(
 
         val (start, end) = entityDateRange(transactions, loans, chitFunds, debts)
         return BackupExport(data, start, end)
+    }
+
+    /** Shared by manual export (BackupRestoreViewModel) and automatic export
+     * (AutoBackupWorker) — one source of truth for the JSON encoding + filename
+     * convention, so both paths always produce identically-shaped backup files. */
+    suspend fun exportJson(): ExportedBackup {
+        val export = buildBackup()
+        val filename = "ExpenseMonitor-Backup-${formatBackupDate(export.startDate)}-to-${formatBackupDate(export.endDate)}.json"
+        return ExportedBackup(filename, exportJsonFormat.encodeToString(BackupData.serializer(), export.data))
     }
 
     /** Wipes and reinserts all 5 tables as one atomic transaction (spec: "wipe every
@@ -137,3 +153,5 @@ class BackupRepository @Inject constructor(
         return (allDates.minOrNull() ?: now) to (allDates.maxOrNull() ?: now)
     }
 }
+
+private fun formatBackupDate(date: Date): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(date)

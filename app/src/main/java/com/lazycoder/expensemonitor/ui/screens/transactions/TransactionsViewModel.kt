@@ -28,7 +28,8 @@ data class TransactionsUiState(
     val transactions: List<Transaction> = emptyList(),
     val searchQuery: String = "",
     val typeFilter: CategoryType? = null,
-    val categoryFilter: Set<String> = emptySet()
+    val categoryFilter: Set<String> = emptySet(),
+    val searchAllTime: Boolean = false
 ) {
     val monthShortLabel: String
         get() {
@@ -39,7 +40,11 @@ data class TransactionsUiState(
         }
 
     val headerLabel: String
-        get() = if (selectedDay != null) "$selectedDay $monthShortLabel" else monthShortLabel
+        get() = when {
+            searchAllTime -> "All Time"
+            selectedDay != null -> "$selectedDay $monthShortLabel"
+            else -> monthShortLabel
+        }
 
     val totalExpense: Double get() = transactions.filter { it.type == CategoryType.EXPENSE }.sumOf { it.amount }
     val totalIncome: Double get() = transactions.filter { it.type == CategoryType.INCOME }.sumOf { it.amount }
@@ -62,6 +67,7 @@ class TransactionsViewModel @Inject constructor(
     private val _searchQuery = MutableStateFlow("")
     private val _typeFilter = MutableStateFlow<CategoryType?>(null)
     private val _categoryFilter = MutableStateFlow<Set<String>>(emptySet())
+    private val _searchAllTime = MutableStateFlow(false)
 
     // Draft category selection only — shared between SearchScreen and
     // SelectCategoriesScreen (both resolve this same ViewModel instance via the MainTabs
@@ -91,13 +97,18 @@ class TransactionsViewModel @Inject constructor(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    private val periodFilteredTransactions: Flow<List<Transaction>> = combine(
+    // Carries both the full list and the month/day-narrowed list from one subscription to
+    // observeAll(), so uiState can pick between them per _searchAllTime without observing
+    // the repository Flow twice.
+    private data class ScopedTransactions(val all: List<Transaction>, val periodFiltered: List<Transaction>)
+
+    private val scopedTransactions: Flow<ScopedTransactions> = combine(
         transactionRepository.observeAll(),
         _selectedMonth,
         _selectedYear,
         _selectedDay
     ) { transactions, month, year, day ->
-        transactions.filter { transaction ->
+        val periodFiltered = transactions.filter { transaction ->
             val calendar = Calendar.getInstance().apply { time = transaction.date }
             val monthYearMatches = calendar.get(Calendar.MONTH) == month && calendar.get(Calendar.YEAR) == year
             if (day != null) {
@@ -106,15 +117,18 @@ class TransactionsViewModel @Inject constructor(
                 monthYearMatches
             }
         }
+        ScopedTransactions(all = transactions, periodFiltered = periodFiltered)
     }
 
     val uiState: StateFlow<TransactionsUiState> = combine(
-        periodFilteredTransactions,
+        scopedTransactions,
         _searchQuery,
         _typeFilter,
-        _categoryFilter
-    ) { periodFiltered, query, type, categories ->
-        val filtered = periodFiltered.filter { transaction ->
+        _categoryFilter,
+        _searchAllTime
+    ) { scoped, query, type, categories, allTime ->
+        val scopeBase = if (allTime) scoped.all else scoped.periodFiltered
+        val filtered = scopeBase.filter { transaction ->
             val matchesQuery = query.isBlank() || transaction.title.contains(query, ignoreCase = true)
             val matchesType = type == null || transaction.type == type
             val matchesCategory = categories.isEmpty() || transaction.category in categories
@@ -127,7 +141,8 @@ class TransactionsViewModel @Inject constructor(
             transactions = filtered,
             searchQuery = query,
             typeFilter = type,
-            categoryFilter = categories
+            categoryFilter = categories,
+            searchAllTime = allTime
         )
     }.stateIn(
         scope = viewModelScope,
@@ -142,6 +157,9 @@ class TransactionsViewModel @Inject constructor(
         _selectedMonth.value = month
         _selectedYear.value = year
         _selectedDay.value = null
+        // Picking a specific month is a clear signal to narrow back down out of an
+        // all-time search, the same way it already clears the day filter above.
+        _searchAllTime.value = false
     }
 
     fun onDaySelected(day: Int) {
@@ -173,9 +191,10 @@ class TransactionsViewModel @Inject constructor(
         _draftCategoryFilter.value = emptySet()
     }
 
-    fun applyFilters(searchQuery: String, typeFilter: CategoryType?) {
+    fun applyFilters(searchQuery: String, typeFilter: CategoryType?, searchAllTime: Boolean) {
         _searchQuery.value = searchQuery
         _typeFilter.value = typeFilter
         _categoryFilter.value = _draftCategoryFilter.value
+        _searchAllTime.value = searchAllTime
     }
 }

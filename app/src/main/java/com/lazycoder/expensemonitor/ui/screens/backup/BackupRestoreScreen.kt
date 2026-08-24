@@ -1,36 +1,54 @@
 package com.lazycoder.expensemonitor.ui.screens.backup
 
+import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import androidx.documentfile.provider.DocumentFile
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.lazycoder.expensemonitor.domain.BackupFrequency
+import com.lazycoder.expensemonitor.ui.screens.backup.components.BackupFrequencyPickerDialog
+import com.lazycoder.expensemonitor.ui.screens.settings.components.ReminderTimePickerDialog
 import com.lazycoder.expensemonitor.ui.theme.ExpenseRed
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -40,9 +58,13 @@ fun BackupRestoreScreen(
     viewModel: BackupRestoreViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsState()
+    val autoBackupState by viewModel.autoBackupUiState.collectAsState()
+    val autoBackupFolderRevokedMessage by viewModel.autoBackupFolderRevokedMessage.collectAsState()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var pendingExportJson by remember { mutableStateOf<String?>(null) }
+    var showBackupFrequencyDialog by remember { mutableStateOf(false) }
+    var showBackupTimeDialog by remember { mutableStateOf(false) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -63,6 +85,27 @@ fun BackupRestoreScreen(
         }
     }
 
+    val folderPickerLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            context.contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            )
+            viewModel.onBackupFolderSelected(uri.toString())
+        }
+    }
+
+    // Re-runs whenever the persisted folder Uri changes (including the very first time it
+    // loads from DataStore) — validates it's still writable and auto-corrects the toggle
+    // if access was revoked while backgrounded.
+    LaunchedEffect(autoBackupState.autoBackupFolderUri) {
+        val folderUri = autoBackupState.autoBackupFolderUri
+        val accessible = folderUri == null || DocumentFile.fromTreeUri(context, folderUri.toUri())?.canWrite() == true
+        viewModel.onScreenEntered(accessible)
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -79,6 +122,7 @@ fun BackupRestoreScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 16.dp)
         ) {
             Card(
@@ -114,6 +158,52 @@ fun BackupRestoreScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+            }
+
+            Text(
+                text = "Automatic Backup",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 24.dp, bottom = 8.dp)
+            )
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column {
+                    BackupSettingsRow(label = "Automatic Backup") {
+                        Switch(
+                            checked = autoBackupState.autoBackupEnabled,
+                            onCheckedChange = { checked ->
+                                if (checked) {
+                                    if (autoBackupState.autoBackupFolderUri != null) {
+                                        viewModel.setAutoBackupEnabled(true)
+                                    } else {
+                                        folderPickerLauncher.launch(null)
+                                    }
+                                } else {
+                                    viewModel.setAutoBackupEnabled(false)
+                                }
+                            }
+                        )
+                    }
+                    if (autoBackupState.autoBackupEnabled) {
+                        HorizontalDivider()
+                        BackupSettingsRow(label = "Backup Folder", onClick = { folderPickerLauncher.launch(null) }) {
+                            Text("Change", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        HorizontalDivider()
+                        BackupSettingsRow(label = "Frequency", onClick = { showBackupFrequencyDialog = true }) {
+                            Text(backupFrequencyLabel(autoBackupState.autoBackupFrequency), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        HorizontalDivider()
+                        BackupSettingsRow(label = "Backup Time", onClick = { showBackupTimeDialog = true }) {
+                            Text(reminderTimeLabel(autoBackupState.autoBackupHour, autoBackupState.autoBackupMinute), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        HorizontalDivider()
+                        BackupSettingsRow(label = "Last Backup") {
+                            Text(lastBackupLabel(autoBackupState.autoBackupLastSuccessAt), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                 }
             }
         }
@@ -159,4 +249,75 @@ fun BackupRestoreScreen(
             }
         )
     }
+
+    if (showBackupFrequencyDialog) {
+        BackupFrequencyPickerDialog(
+            selectedFrequency = autoBackupState.autoBackupFrequency,
+            onDismiss = { showBackupFrequencyDialog = false },
+            onSelect = viewModel::onAutoBackupFrequencySelected
+        )
+    }
+
+    if (showBackupTimeDialog) {
+        ReminderTimePickerDialog(
+            initialHour = autoBackupState.autoBackupHour,
+            initialMinute = autoBackupState.autoBackupMinute,
+            onDismiss = { showBackupTimeDialog = false },
+            onConfirm = { hour, minute ->
+                viewModel.onAutoBackupTimeSelected(hour, minute)
+                showBackupTimeDialog = false
+            }
+        )
+    }
+
+    autoBackupFolderRevokedMessage?.let { message ->
+        AlertDialog(
+            onDismissRequest = viewModel::dismissAutoBackupFolderRevokedMessage,
+            title = { Text("Automatic Backup Disabled") },
+            text = { Text(message) },
+            confirmButton = {
+                TextButton(onClick = viewModel::dismissAutoBackupFolderRevokedMessage) { Text("OK") }
+            }
+        )
+    }
+}
+
+@Composable
+private fun BackupSettingsRow(
+    label: String,
+    onClick: (() -> Unit)? = null,
+    trailing: @Composable () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .let { if (onClick != null) it.clickable(onClick = onClick) else it }
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label)
+        trailing()
+    }
+}
+
+private fun backupFrequencyLabel(frequency: BackupFrequency): String = when (frequency) {
+    BackupFrequency.DAILY -> "Daily"
+    BackupFrequency.WEEKLY -> "Weekly"
+    BackupFrequency.MONTHLY -> "Monthly"
+}
+
+private fun reminderTimeLabel(hour: Int, minute: Int): String {
+    val period = if (hour < 12) "AM" else "PM"
+    val hour12 = when {
+        hour == 0 -> 12
+        hour > 12 -> hour - 12
+        else -> hour
+    }
+    return "%d:%02d %s".format(hour12, minute, period)
+}
+
+private fun lastBackupLabel(epochMillis: Long?): String {
+    if (epochMillis == null) return "Never"
+    return SimpleDateFormat("MMM d, yyyy 'at' h:mm a", Locale.US).format(Date(epochMillis))
 }

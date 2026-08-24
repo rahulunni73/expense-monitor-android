@@ -28,6 +28,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -55,6 +56,7 @@ fun SearchScreen(
 
     var draftQuery by rememberSaveable { mutableStateOf(appliedState.searchQuery) }
     var draftType by rememberSaveable { mutableStateOf(appliedState.typeFilter) }
+    var draftAllTime by rememberSaveable { mutableStateOf(appliedState.searchAllTime) }
 
     val selectedCategories = remember(allCategories, draftCategoryNames) {
         allCategories.filter { it.name in draftCategoryNames }
@@ -146,6 +148,24 @@ fun SearchScreen(
                 }
             }
 
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Search All Time", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Match transactions from every month, not just the one you're viewing",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(checked = draftAllTime, onCheckedChange = { draftAllTime = it })
+            }
+
             Spacer(modifier = Modifier.weight(1f))
 
             Row(
@@ -158,6 +178,7 @@ fun SearchScreen(
                     onClick = {
                         draftQuery = ""
                         draftType = null
+                        draftAllTime = false
                         viewModel.onDraftCategoryFilterReset()
                     },
                     modifier = Modifier
@@ -168,7 +189,7 @@ fun SearchScreen(
                 }
                 Button(
                     onClick = {
-                        viewModel.applyFilters(searchQuery = draftQuery, typeFilter = draftType)
+                        viewModel.applyFilters(searchQuery = draftQuery, typeFilter = draftType, searchAllTime = draftAllTime)
                         onBack()
                     },
                     modifier = Modifier
