@@ -1,6 +1,8 @@
 package com.lazycoder.expensemonitor.ui.screens.backup
 
 import android.content.Intent
+import android.net.Uri
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -85,15 +87,30 @@ fun BackupRestoreScreen(
         }
     }
 
+    // Best-effort hint to open the picker inside "Documents" instead of at the storage
+    // volume's root — SAF refuses to grant tree access to certain root-level locations
+    // ("Can't use this folder... choose another folder"), and landing there by default
+    // makes the picker look broken rather than just needing a subfolder. Not a documented
+    // public contract (it addresses the stock DocumentsUI provider directly), so on an
+    // OEM picker that doesn't recognize this URI it simply falls back to the default
+    // starting location — never crashes.
+    val initialFolderPickerUri = remember {
+        Uri.parse("content://com.android.externalstorage.documents/document/primary:Documents")
+    }
+
     val folderPickerLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocumentTree()
     ) { uri ->
         if (uri != null) {
-            context.contentResolver.takePersistableUriPermission(
-                uri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-            )
-            viewModel.onBackupFolderSelected(uri.toString())
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+                viewModel.onBackupFolderSelected(uri.toString())
+            } catch (e: SecurityException) {
+                Log.e("BackupRestoreScreen", "takePersistableUriPermission failed for $uri", e)
+            }
         }
     }
 
@@ -178,7 +195,7 @@ fun BackupRestoreScreen(
                                     if (autoBackupState.autoBackupFolderUri != null) {
                                         viewModel.setAutoBackupEnabled(true)
                                     } else {
-                                        folderPickerLauncher.launch(null)
+                                        folderPickerLauncher.launch(initialFolderPickerUri)
                                     }
                                 } else {
                                     viewModel.setAutoBackupEnabled(false)
@@ -188,7 +205,7 @@ fun BackupRestoreScreen(
                     }
                     if (autoBackupState.autoBackupEnabled) {
                         HorizontalDivider()
-                        BackupSettingsRow(label = "Backup Folder", onClick = { folderPickerLauncher.launch(null) }) {
+                        BackupSettingsRow(label = "Backup Folder", onClick = { folderPickerLauncher.launch(initialFolderPickerUri) }) {
                             Text("Change", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         HorizontalDivider()
@@ -206,6 +223,13 @@ fun BackupRestoreScreen(
                     }
                 }
             }
+            Text(
+                text = "Runs even if the app is closed or removed from recents. If you Force Stop " +
+                    "ExpenseMonitor from Android Settings, automatic backups pause until you open the app again.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp, bottom = 20.dp)
+            )
         }
     }
 
