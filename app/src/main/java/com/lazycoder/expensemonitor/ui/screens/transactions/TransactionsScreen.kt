@@ -349,8 +349,11 @@ private fun DateSectionHeader(label: String, expenseTotal: Double) {
 }
 
 // Not private — reused by Reports' chart drill-down sheet for a consistent row style.
+// dateLabel is opt-in (null on the main Transactions screen, which already groups rows
+// under per-day sticky headers) — Reports' drill-down sheet is a flat, ungrouped list
+// across a whole period, so it passes a formatted date to show per row instead.
 @Composable
-fun TransactionRow(transaction: Transaction, onClick: () -> Unit) {
+fun TransactionRow(transaction: Transaction, dateLabel: String? = null, onClick: () -> Unit) {
     Card(
         onClick = onClick,
         modifier = Modifier
@@ -381,6 +384,15 @@ fun TransactionRow(transaction: Transaction, onClick: () -> Unit) {
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    if (dateLabel != null) {
+                        Text(
+                            text = dateLabel,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
             val amountColor = if (transaction.type == CategoryType.INCOME) IncomeGreen else ExpenseRed

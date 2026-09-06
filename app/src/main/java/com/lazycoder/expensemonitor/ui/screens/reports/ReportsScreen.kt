@@ -77,6 +77,9 @@ fun ReportsScreen(
     val state by viewModel.uiState.collectAsState()
     var showCustomRangeDialog by remember { mutableStateOf(false) }
     var drillDown by remember { mutableStateOf<TransactionDrillDown?>(null) }
+    // The drill-down sheet is a flat, ungrouped list across a whole period (unlike the
+    // main Transactions screen's per-day sticky headers), so each row needs its own date.
+    val drillDownDateFormat = remember { SimpleDateFormat("d MMM", Locale.US) }
 
     Scaffold(
         topBar = {
@@ -209,6 +212,7 @@ fun ReportsScreen(
                     items(drillDownState.transactions, key = { it.id }) { transaction ->
                         TransactionRow(
                             transaction = transaction,
+                            dateLabel = drillDownDateFormat.format(transaction.date),
                             onClick = {
                                 drillDown = null
                                 onEditTransaction(transaction.id)
