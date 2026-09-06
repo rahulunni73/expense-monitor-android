@@ -110,4 +110,8 @@ dependencies {
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
+    // debugImplementation, not implementation — LeakCanary must never ship in the release
+    // build (it shows notifications and adds overhead by design). Gradle simply won't
+    // compile it into a release APK at all with this line; no manual removal step needed.
+    debugImplementation(libs.leakcanary.android)
 }

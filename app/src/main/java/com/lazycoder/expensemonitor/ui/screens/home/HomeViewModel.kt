@@ -177,7 +177,7 @@ class HomeViewModel @Inject constructor(
         _photoRefreshTrigger.value++
     }
 
-    private fun buildState(
+    private suspend fun buildState(
         transactions: List<Transaction>,
         loans: List<Loan>,
         chitFunds: List<ChitFund>,

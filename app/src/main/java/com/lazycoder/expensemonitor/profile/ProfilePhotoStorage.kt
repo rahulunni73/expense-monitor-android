@@ -9,6 +9,8 @@ import java.io.FileOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.min
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private const val PHOTO_FILE_NAME = "profile_photo.jpg"
 private const val MAX_DIMENSION = 512
@@ -24,19 +26,29 @@ class ProfilePhotoStorage @Inject constructor(
 ) {
     private val photoFile: File get() = File(context.filesDir, PHOTO_FILE_NAME)
 
-    fun hasPhoto(): Boolean = photoFile.exists()
+    // All four suspend and dispatch to IO internally — StrictMode caught loadPhoto()
+    // being called directly on the main thread from HomeViewModel/ProfileViewModel's
+    // uiState builders (blocking file-exists check + JPEG decode). Fixing it here,
+    // rather than only at those two call sites, protects every future caller too.
+    suspend fun hasPhoto(): Boolean = withContext(Dispatchers.IO) { photoFile.exists() }
 
-    fun loadPhoto(): Bitmap? = if (photoFile.exists()) BitmapFactory.decodeFile(photoFile.path) else null
+    suspend fun loadPhoto(): Bitmap? = withContext(Dispatchers.IO) {
+        if (photoFile.exists()) BitmapFactory.decodeFile(photoFile.path) else null
+    }
 
-    fun savePhoto(bitmap: Bitmap) {
-        val scaled = downscale(bitmap)
-        FileOutputStream(photoFile).use { out ->
-            scaled.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
+    suspend fun savePhoto(bitmap: Bitmap) {
+        withContext(Dispatchers.IO) {
+            val scaled = downscale(bitmap)
+            FileOutputStream(photoFile).use { out ->
+                scaled.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
+            }
         }
     }
 
-    fun deletePhoto() {
-        if (photoFile.exists()) photoFile.delete()
+    suspend fun deletePhoto() {
+        withContext(Dispatchers.IO) {
+            if (photoFile.exists()) photoFile.delete()
+        }
     }
 
     private fun downscale(bitmap: Bitmap): Bitmap {

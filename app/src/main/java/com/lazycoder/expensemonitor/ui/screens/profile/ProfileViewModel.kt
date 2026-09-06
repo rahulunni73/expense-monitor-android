@@ -47,12 +47,16 @@ class ProfileViewModel @Inject constructor(
     }
 
     fun savePhoto(bitmap: Bitmap) {
-        profilePhotoStorage.savePhoto(bitmap)
-        _photoRefreshTrigger.value++
+        viewModelScope.launch {
+            profilePhotoStorage.savePhoto(bitmap)
+            _photoRefreshTrigger.value++
+        }
     }
 
     fun removePhoto() {
-        profilePhotoStorage.deletePhoto()
-        _photoRefreshTrigger.value++
+        viewModelScope.launch {
+            profilePhotoStorage.deletePhoto()
+            _photoRefreshTrigger.value++
+        }
     }
 }

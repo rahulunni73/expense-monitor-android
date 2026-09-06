@@ -1,6 +1,7 @@
 package com.lazycoder.expensemonitor
 
 import android.app.Application
+import android.os.StrictMode
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -36,6 +37,34 @@ class ExpenseMonitorApp : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        if (BuildConfig.DEBUG) {
+            // Debug-build-only, like LeakCanary — BuildConfig.DEBUG is false in release
+            // builds, so none of this runs (or costs anything) outside development.
+            // penaltyLog() writes violations to Logcat; penaltyFlashScreen() briefly
+            // flashes the screen red so a main-thread violation is visible even without
+            // Logcat open. Some violations may come from Android/library internals you
+            // don't control — focus on ones whose stack trace points into
+            // com.lazycoder.expensemonitor's own code.
+            StrictMode.setThreadPolicy(
+                StrictMode.ThreadPolicy.Builder()
+                    .detectDiskReads()
+                    .detectDiskWrites()
+                    .detectNetwork()
+                    .penaltyLog()
+                    .penaltyFlashScreen()
+                    .build()
+            )
+            // detectLeakedClosableObjects() catches a Closeable (file stream, Room
+            // Cursor, etc.) that got garbage-collected without being closed — directly
+            // relevant to this app's backup export/import file I/O.
+            StrictMode.setVmPolicy(
+                StrictMode.VmPolicy.Builder()
+                    .detectLeakedSqlLiteObjects()
+                    .detectLeakedClosableObjects()
+                    .penaltyLog()
+                    .build()
+            )
+        }
         NotificationChannels.ensureCreated(this)
         emiReminderScheduler.start()
         autoBackupScheduler.start()
