@@ -90,7 +90,10 @@ fun Loan.toBackup(): LoanBackup = LoanBackup(
     principalAmount = principalAmount,
     paidInstallments = paidInstallments,
     penalties = penalties,
-    note = note
+    note = note,
+    foreclosedDate = foreclosedDate?.let { IsoDate.format(it) },
+    foreclosureOutstandingAmount = foreclosureOutstandingAmount,
+    foreclosureFee = foreclosureFee
 )
 
 fun LoanBackup.toEntity(): Loan = Loan(
@@ -104,7 +107,10 @@ fun LoanBackup.toEntity(): Loan = Loan(
     principalAmount = principalAmount,
     paidInstallments = paidInstallments,
     penalties = penalties,
-    note = note
+    note = note,
+    foreclosedDate = foreclosedDate?.let { IsoDate.parse(it) },
+    foreclosureOutstandingAmount = foreclosureOutstandingAmount,
+    foreclosureFee = foreclosureFee
 )
 
 fun ChitFund.toBackup(): ChitFundBackup = ChitFundBackup(

@@ -38,10 +38,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.lazycoder.expensemonitor.domain.InstallmentStatus
 import com.lazycoder.expensemonitor.ui.components.CancelHeader
+import com.lazycoder.expensemonitor.ui.components.ForecloseLoanDialog
 import com.lazycoder.expensemonitor.ui.components.OverdueConfirmationDialog
 import com.lazycoder.expensemonitor.ui.theme.ExpenseRed
 import com.lazycoder.expensemonitor.util.CurrencyFormatter
@@ -58,6 +60,7 @@ fun LoanDetailScreen(
     val state by viewModel.uiState.collectAsState()
     var showOverdueDialogFor by remember { mutableStateOf<Int?>(null) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showForecloseDialog by remember { mutableStateOf(false) }
     val loan = state.loan
 
     Scaffold { innerPadding ->
@@ -71,8 +74,11 @@ fun LoanDetailScreen(
                 onCancel = onBack,
                 actions = {
                     if (loan != null) {
-                        IconButton(onClick = { onEdit(loan.id) }) {
-                            Icon(Icons.Filled.Edit, contentDescription = "Edit")
+                        // A foreclosed loan's schedule is final, so it can't be edited.
+                        if (!state.isForeclosed) {
+                            IconButton(onClick = { onEdit(loan.id) }) {
+                                Icon(Icons.Filled.Edit, contentDescription = "Edit")
+                            }
                         }
                         IconButton(onClick = { showDeleteConfirm = true }) {
                             Icon(Icons.Filled.Delete, contentDescription = "Delete", tint = ExpenseRed)
@@ -109,10 +115,14 @@ fun LoanDetailScreen(
                 )
             }
 
-            Row(
+            if (!state.isForeclosed) Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 OutlinedButton(
@@ -134,6 +144,30 @@ fun LoanDetailScreen(
                     modifier = Modifier.weight(1f)
                 ) { Text("Mark Paid") }
             }
+            if (state.canForeclose) {
+                OutlinedButton(
+                    onClick = { showForecloseDialog = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Foreclose Loan", color = ExpenseRed) }
+            }
+            }
+        }
+    }
+
+    if (showForecloseDialog) {
+        val start = state.startDate
+        if (start != null) {
+            ForecloseLoanDialog(
+                loanName = state.name,
+                startDate = start,
+                remainingBalance = state.remainingBalance,
+                remainingInstallments = state.remainingInstallmentCount,
+                onDismiss = { showForecloseDialog = false },
+                onConfirm = { date, outstanding, fee ->
+                    viewModel.foreclose(date, outstanding, fee)
+                    showForecloseDialog = false
+                }
+            )
         }
     }
 
@@ -235,6 +269,13 @@ private fun DetailsCard(state: LoanDetailUiState) {
             if (state.totalPenalties > 0) {
                 DetailRow("Total Penalties", CurrencyFormatter.format(state.totalPenalties), valueColor = ExpenseRed)
             }
+            state.foreclosedDate?.let { foreclosedDate ->
+                DetailRow("Foreclosed On", formatDateLong(foreclosedDate))
+                DetailRow("Outstanding Paid", CurrencyFormatter.format(state.foreclosureOutstandingAmount))
+                DetailRow("Processing Fee", CurrencyFormatter.format(state.foreclosureFee), valueColor = ExpenseRed)
+                DetailRow("Total Paid To Foreclose", CurrencyFormatter.format(state.foreclosureTotalPaid))
+                DetailRow("Installments Cancelled", "${state.cancelledInstallmentCount}")
+            }
         }
     }
 }
@@ -269,6 +310,8 @@ private fun InstallmentBadge(row: InstallmentRow, onClick: () -> Unit, modifier:
         shape = RoundedCornerShape(12.dp),
         color = if (row.status == InstallmentStatus.PAID) {
             MaterialTheme.colorScheme.primary
+        } else if (row.isCancelled) {
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
         } else {
             MaterialTheme.colorScheme.surfaceVariant
         },
@@ -282,17 +325,27 @@ private fun InstallmentBadge(row: InstallmentRow, onClick: () -> Unit, modifier:
         ) {
             val contentColor = if (row.status == InstallmentStatus.PAID) {
                 MaterialTheme.colorScheme.onPrimary
+            } else if (row.isCancelled) {
+                // Cancelled by a foreclosure — neither due nor overdue anymore.
+                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
             } else if (row.status == InstallmentStatus.OVERDUE) {
                 ExpenseRed
             } else {
                 MaterialTheme.colorScheme.onSurfaceVariant
             }
             Text("${row.number}", fontWeight = FontWeight.Bold, color = contentColor)
-            Text(formatDateShort(row.dueDate), style = MaterialTheme.typography.labelSmall, color = contentColor)
+            Text(
+                formatDateShort(row.dueDate),
+                style = MaterialTheme.typography.labelSmall,
+                color = contentColor,
+                textDecoration = if (row.isCancelled) TextDecoration.LineThrough else null
+            )
         }
     }
 }
 
 private fun formatDate(date: Date): String = SimpleDateFormat("MMM yyyy", Locale.US).format(date)
+
+private fun formatDateLong(date: Date): String = SimpleDateFormat("d MMM yyyy", Locale.US).format(date)
 
 private fun formatDateShort(date: Date): String = SimpleDateFormat("d MMM yy", Locale.US).format(date)

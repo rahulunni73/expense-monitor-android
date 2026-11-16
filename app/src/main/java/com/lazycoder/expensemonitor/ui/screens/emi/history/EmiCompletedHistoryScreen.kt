@@ -33,7 +33,14 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.lazycoder.expensemonitor.data.local.entity.ChitFund
 import com.lazycoder.expensemonitor.data.local.entity.Loan
 import com.lazycoder.expensemonitor.ui.screens.emi.EmiSegment
+import com.lazycoder.expensemonitor.domain.cancelledInstallmentCount
+import com.lazycoder.expensemonitor.domain.foreclosureTotalPaid
+import com.lazycoder.expensemonitor.domain.isForeclosed
+import com.lazycoder.expensemonitor.ui.theme.ExpenseRed
 import com.lazycoder.expensemonitor.ui.theme.IncomeGreen
+import com.lazycoder.expensemonitor.util.CurrencyFormatter
+import java.text.SimpleDateFormat
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -123,13 +130,36 @@ private fun CompletedLoanRow(loan: Loan) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(loan.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 loan.lender?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                loan.foreclosedDate?.let { foreclosedDate ->
+                    Text(
+                        "Outstanding ${CurrencyFormatter.format(loan.foreclosureOutstandingAmount ?: 0.0)} + fee ${CurrencyFormatter.format(loan.foreclosureFee ?: 0.0)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        "${loan.cancelledInstallmentCount} installments cancelled",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
-            Text("Paid Off", color = IncomeGreen, fontWeight = FontWeight.Bold)
+            if (loan.isForeclosed) {
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(CurrencyFormatter.format(loan.foreclosureTotalPaid), fontWeight = FontWeight.Bold)
+                    Text(
+                        "Foreclosed ${loan.foreclosedDate?.let { SimpleDateFormat("d MMM yy", Locale.US).format(it) } ?: ""}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ExpenseRed
+                    )
+                }
+            } else {
+                Text("Paid Off", color = IncomeGreen, fontWeight = FontWeight.Bold)
+            }
         }
     }
 }

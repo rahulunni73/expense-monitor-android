@@ -44,3 +44,15 @@ val MIGRATION_4_5 = object : Migration(4, 5) {
         db.execSQL("ALTER TABLE chit_funds ADD COLUMN dueDateWeekOfMonth TEXT DEFAULT NULL")
     }
 }
+
+
+/** Adds Loan.foreclosedDate/foreclosureOutstandingAmount/foreclosureFee — records a loan
+ * closed early with a lump-sum payment. All nullable, so every existing loan stays an
+ * ordinary, un-foreclosed one. */
+val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE loans ADD COLUMN foreclosedDate INTEGER DEFAULT NULL")
+        db.execSQL("ALTER TABLE loans ADD COLUMN foreclosureOutstandingAmount REAL DEFAULT NULL")
+        db.execSQL("ALTER TABLE loans ADD COLUMN foreclosureFee REAL DEFAULT NULL")
+    }
+}

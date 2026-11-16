@@ -56,7 +56,10 @@ data class LoanBackup(
     val principalAmount: Double = 0.0,
     val paidInstallments: List<Int> = emptyList(),
     val penalties: List<InstallmentPenalty> = emptyList(),
-    val note: String? = null
+    val note: String? = null,
+    val foreclosedDate: String? = null,
+    val foreclosureOutstandingAmount: Double? = null,
+    val foreclosureFee: Double? = null
 )
 
 @Serializable
