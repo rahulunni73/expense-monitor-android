@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import com.lazycoder.expensemonitor.domain.isSpending
 
 data class BudgetCategoryProgress(val category: Category, val spent: Double, val budget: Double?)
 
@@ -55,7 +56,7 @@ class BudgetProgressViewModel @Inject constructor(
         val range = ReportPeriod.rangeFor(granularity, Date())
 
         val spentByCategory = transactions
-            .filter { it.type == CategoryType.EXPENSE && it.date >= range.start && it.date < range.endExclusive }
+            .filter { it.isSpending && it.date >= range.start && it.date < range.endExclusive }
             .groupBy { it.category }
             .mapValues { (_, txns) -> txns.sumOf { it.amount } }
 

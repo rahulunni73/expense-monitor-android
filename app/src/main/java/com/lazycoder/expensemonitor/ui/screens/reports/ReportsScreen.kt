@@ -50,7 +50,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.lazycoder.expensemonitor.data.local.entity.CategoryType
 import com.lazycoder.expensemonitor.data.local.entity.Transaction
 import com.lazycoder.expensemonitor.domain.ReportGranularity
 import com.lazycoder.expensemonitor.ui.screens.reports.components.ExpenseBreakdownChart
@@ -62,6 +61,7 @@ import com.lazycoder.expensemonitor.util.CurrencyFormatter
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.lazycoder.expensemonitor.domain.isSpending
 
 private data class TransactionDrillDown(val title: String, val transactions: List<Transaction>)
 
@@ -129,7 +129,7 @@ fun ReportsScreen(
                     onBucketClick = { index ->
                         val bucket = state.trendBuckets[index]
                         val transactions = state.periodTransactions.filter {
-                            it.type == CategoryType.EXPENSE && it.date >= bucket.start && it.date < bucket.endExclusive
+                            it.isSpending && it.date >= bucket.start && it.date < bucket.endExclusive
                         }
                         drillDown = TransactionDrillDown(bucket.label, transactions)
                     }
@@ -143,7 +143,7 @@ fun ReportsScreen(
                     modifier = Modifier.padding(16.dp),
                     onCategoryClick = { categoryName ->
                         val transactions = state.periodTransactions.filter {
-                            it.type == CategoryType.EXPENSE && it.category == categoryName
+                            it.isSpending && it.category == categoryName
                         }
                         drillDown = TransactionDrillDown(categoryName, transactions)
                     }

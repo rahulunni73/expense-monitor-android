@@ -60,6 +60,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import com.lazycoder.expensemonitor.domain.isSpending
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -109,7 +110,7 @@ fun TransactionsScreen(
                             DateSectionHeader(
                                 label = dayLabelFor(transactionsForDay.first().date),
                                 expenseTotal = transactionsForDay
-                                    .filter { it.type == CategoryType.EXPENSE }
+                                    .filter { it.isSpending }
                                     .sumOf { it.amount }
                             )
                         }

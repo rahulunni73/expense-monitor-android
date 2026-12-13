@@ -3,7 +3,6 @@ package com.lazycoder.expensemonitor.ui.screens.reports
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lazycoder.expensemonitor.data.local.entity.Category
-import com.lazycoder.expensemonitor.data.local.entity.CategoryType
 import com.lazycoder.expensemonitor.data.local.entity.ChitFund
 import com.lazycoder.expensemonitor.data.local.entity.Loan
 import com.lazycoder.expensemonitor.data.local.entity.Transaction
@@ -26,6 +25,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import com.lazycoder.expensemonitor.domain.isEarning
+import com.lazycoder.expensemonitor.domain.isSpending
+import com.lazycoder.expensemonitor.domain.periodSummary
 
 data class TrendBucket(val label: String, val amount: Double, val start: Date, val endExclusive: Date)
 
@@ -133,11 +135,12 @@ class ReportsViewModel @Inject constructor(
             )
         }
         val periodTransactions = transactions.filter { it.date >= range.start && it.date < range.endExclusive }
-        val totalIncome = periodTransactions.filter { it.type == CategoryType.INCOME }.sumOf { it.amount }
-        val totalExpense = periodTransactions.filter { it.type == CategoryType.EXPENSE }.sumOf { it.amount }
+        val summary = periodTransactions.periodSummary()
+        val totalIncome = summary.earned
+        val totalExpense = summary.spent
 
         val previousExpense = transactions
-            .filter { it.type == CategoryType.EXPENSE && it.date >= range.previousStart && it.date < range.previousEndExclusive }
+            .filter { it.isSpending && it.date >= range.previousStart && it.date < range.previousEndExclusive }
             .sumOf { it.amount }
         val comparisonText = comparisonText(granularity, totalExpense, previousExpense)
 
@@ -146,7 +149,7 @@ class ReportsViewModel @Inject constructor(
         return ReportsUiState(
             granularity = granularity,
             periodLabel = range.label,
-            netBalance = totalIncome - totalExpense,
+            netBalance = summary.left,
             totalIncome = totalIncome,
             totalExpense = totalExpense,
             comparisonText = comparisonText,
@@ -208,7 +211,7 @@ class ReportsViewModel @Inject constructor(
             val next = Calendar.getInstance(Locale.US).apply { time = cursor; add(addField, 1) }.time
             val bucketEnd = if (next > range.endExclusive) range.endExclusive else next
             val amount = periodTransactions
-                .filter { it.type == CategoryType.EXPENSE && it.date >= cursor && it.date < bucketEnd }
+                .filter { it.isSpending && it.date >= cursor && it.date < bucketEnd }
                 .sumOf { it.amount }
             buckets += TrendBucket(labelFormat.format(cursor), amount, cursor, bucketEnd)
             cursor = next
@@ -217,7 +220,7 @@ class ReportsViewModel @Inject constructor(
     }
 
     private fun breakdownSlices(periodTransactions: List<Transaction>): List<BreakdownSlice> {
-        val expenses = periodTransactions.filter { it.type == CategoryType.EXPENSE }
+        val expenses = periodTransactions.filter { it.isSpending }
         val totalExpense = expenses.sumOf { it.amount }
         if (totalExpense <= 0.0) return emptyList()
         return expenses.groupBy { it.category to it.categoryIcon }
@@ -238,7 +241,7 @@ class ReportsViewModel @Inject constructor(
     ): Pair<String, Float?> {
         val currentMonth = ReportPeriod.rangeFor(ReportGranularity.MONTH, Date())
         val income = transactions
-            .filter { it.type == CategoryType.INCOME && it.date >= currentMonth.start && it.date < currentMonth.endExclusive }
+            .filter { it.isEarning && it.date >= currentMonth.start && it.date < currentMonth.endExclusive }
             .sumOf { it.amount }
         val totalDue = loans.sumOf { it.dueThisMonth } + chitFunds.sumOf { it.dueThisMonth }
         if (income <= 0.0) return "N/A" to null

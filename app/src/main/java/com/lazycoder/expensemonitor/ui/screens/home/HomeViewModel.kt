@@ -37,6 +37,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import com.lazycoder.expensemonitor.domain.isSpending
+import com.lazycoder.expensemonitor.domain.periodSummary
 
 data class HomeUiState(
     val greetingPrefix: String = "Good morning",
@@ -194,14 +196,15 @@ class HomeViewModel @Inject constructor(
         // backdated setup transactions (e.g. EMI history entered with past dates).
         val currentMonth = ReportPeriod.rangeFor(ReportGranularity.MONTH, Date())
         val currentMonthTransactions = transactions.filter { it.date >= currentMonth.start && it.date < currentMonth.endExclusive }
-        val totalIncome = currentMonthTransactions.filter { it.type == CategoryType.INCOME }.sumOf { it.amount }
-        val totalExpense = currentMonthTransactions.filter { it.type == CategoryType.EXPENSE }.sumOf { it.amount }
+        val summary = currentMonthTransactions.periodSummary()
+        val totalIncome = summary.earned
+        val totalExpense = summary.spent
 
         // Expense-only, matching Calendar's day-wise totals — the real current calendar
         // day, independent of currentMonth above (which is a full-month range).
         val today = Calendar.getInstance()
         val todayExpenseTransactions = transactions.filter {
-            it.type == CategoryType.EXPENSE &&
+            it.isSpending &&
                 Calendar.getInstance().apply { time = it.date }.let { c ->
                     c.get(Calendar.DAY_OF_YEAR) == today.get(Calendar.DAY_OF_YEAR) &&
                         c.get(Calendar.YEAR) == today.get(Calendar.YEAR)
@@ -236,14 +239,14 @@ class HomeViewModel @Inject constructor(
 
         val categoryIconByName = categories.associate { it.name to it.icon }
         val expenseByCategoryThisMonth = currentMonthTransactions
-            .filter { it.type == CategoryType.EXPENSE }
+            .filter { it.isSpending }
             .groupBy { it.category }
             .mapValues { (_, txns) -> txns.sumOf { it.amount } }
         val topCategoryEntry = expenseByCategoryThisMonth.maxByOrNull { it.value }
         val previousMonthAmountForTopCategory = topCategoryEntry?.let { (name, _) ->
             transactions
                 .filter {
-                    it.type == CategoryType.EXPENSE && it.category == name &&
+                    it.isSpending && it.category == name &&
                         it.date >= currentMonth.previousStart && it.date < currentMonth.previousEndExclusive
                 }
                 .sumOf { it.amount }
@@ -281,7 +284,7 @@ class HomeViewModel @Inject constructor(
             transactions.filter { it.date >= budgetRange.start && it.date < budgetRange.endExclusive }
         }
         val spentByBudgetedCategory = budgetPeriodTransactions
-            .filter { it.type == CategoryType.EXPENSE }
+            .filter { it.isSpending }
             .groupBy { it.category }
             .mapValues { (_, txns) -> txns.sumOf { it.amount } }
         val budgetSpent = budgetedCategories.sumOf { spentByBudgetedCategory[it.name] ?: 0.0 }
@@ -293,7 +296,7 @@ class HomeViewModel @Inject constructor(
             displayName = displayName,
             initials = initialsFor(displayName),
             photo = profilePhotoStorage.loadPhoto(),
-            netBalance = totalIncome - totalExpense,
+            netBalance = summary.left,
             totalIncome = totalIncome,
             totalExpense = totalExpense,
             spentToday = todayExpenseTransactions.sumOf { it.amount },

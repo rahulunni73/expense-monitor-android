@@ -20,6 +20,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 import javax.inject.Inject
+import com.lazycoder.expensemonitor.domain.periodSummary
 
 data class TransactionsUiState(
     val month: Int,
@@ -46,8 +47,8 @@ data class TransactionsUiState(
             else -> monthShortLabel
         }
 
-    val totalExpense: Double get() = transactions.filter { it.type == CategoryType.EXPENSE }.sumOf { it.amount }
-    val totalIncome: Double get() = transactions.filter { it.type == CategoryType.INCOME }.sumOf { it.amount }
+    val totalExpense: Double get() = transactions.periodSummary().spent
+    val totalIncome: Double get() = transactions.periodSummary().earned
 }
 
 @HiltViewModel

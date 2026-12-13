@@ -35,12 +35,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.lazycoder.expensemonitor.data.local.entity.CategoryType
 import com.lazycoder.expensemonitor.ui.components.MonthYearPickerDialog
 import com.lazycoder.expensemonitor.ui.screens.transactions.TransactionsViewModel
 import com.lazycoder.expensemonitor.ui.theme.ExpenseRed
 import java.util.Calendar
 import kotlin.math.abs
+import com.lazycoder.expensemonitor.domain.isSpending
 
 private val weekdayLabels = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
 private val monthYearShortNames = listOf(
@@ -61,7 +61,7 @@ fun CalendarScreen(
     // cell. Independent of any day currently selected/filtered in the shared ViewModel.
     val dailyExpenseTotals = remember(monthTransactions) {
         monthTransactions
-            .filter { it.type == CategoryType.EXPENSE }
+            .filter { it.isSpending }
             .groupBy { Calendar.getInstance().apply { time = it.date }.get(Calendar.DAY_OF_MONTH) }
             .mapValues { (_, transactions) -> transactions.sumOf { it.amount } }
     }
