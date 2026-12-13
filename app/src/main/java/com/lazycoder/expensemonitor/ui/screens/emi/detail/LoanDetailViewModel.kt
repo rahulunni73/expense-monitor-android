@@ -9,6 +9,7 @@ import com.lazycoder.expensemonitor.data.local.entity.LoanType
 import com.lazycoder.expensemonitor.data.repository.LoanRepository
 import com.lazycoder.expensemonitor.domain.InstallmentScheduler
 import com.lazycoder.expensemonitor.domain.InstallmentStatus
+import com.lazycoder.expensemonitor.domain.ForecloseLoanUseCase
 import com.lazycoder.expensemonitor.domain.MarkInstallmentPaidUseCase
 import com.lazycoder.expensemonitor.domain.cancelledInstallmentCount
 import com.lazycoder.expensemonitor.domain.endDate
@@ -84,7 +85,8 @@ data class LoanDetailUiState(val loan: Loan? = null) {
 class LoanDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val loanRepository: LoanRepository,
-    private val markInstallmentPaidUseCase: MarkInstallmentPaidUseCase
+    private val markInstallmentPaidUseCase: MarkInstallmentPaidUseCase,
+    private val forecloseLoanUseCase: ForecloseLoanUseCase
 ) : ViewModel() {
 
     private val loanId: String = savedStateHandle.toRoute<RootDestination.LoanDetail>().loanId
@@ -113,20 +115,9 @@ class LoanDetailViewModel @Inject constructor(
         }
     }
 
-    /** Closes the loan early. Deliberately no Transaction is created and there is no way to
-     * reopen it — the lump-sum payment is recorded on the loan itself, and every unpaid
-     * installment simply stops existing as a due item (matches iOS). */
+    /** Closes the loan early and records what was paid; see ForecloseLoanUseCase. */
     fun foreclose(date: Date, outstanding: Double, fee: Double) {
-        val loan = uiState.value.loan ?: return
-        viewModelScope.launch {
-            loanRepository.update(
-                loan.copy(
-                    foreclosedDate = date,
-                    foreclosureOutstandingAmount = outstanding,
-                    foreclosureFee = fee
-                )
-            )
-        }
+        viewModelScope.launch { forecloseLoanUseCase(loanId, date, outstanding, fee) }
     }
 
     fun deleteLoan(onDeleted: () -> Unit) {

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -36,9 +37,9 @@ import java.util.Locale
 import java.util.TimeZone
 
 /** Collects what's needed to foreclose (close early) a loan: the date, the outstanding
- * amount the lender quoted, and an optional separate processing/closure fee. Matches iOS:
- * the foreclosure is final — it cannot be reopened and creates no Transaction — so a second
- * confirmation step spells that out before anything is saved. */
+ * amount the lender quoted, and an optional separate processing/closure fee. The
+ * foreclosure is final, so a second confirmation step spells that out before anything is
+ * saved. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ForecloseLoanDialog(
@@ -95,6 +96,12 @@ fun ForecloseLoanDialog(
                     Text("Total paid to foreclose", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(CurrencyFormatter.format(total), fontWeight = FontWeight.Bold)
                 }
+                Text(
+                    "Recorded in Transactions as a Loan EMI expense on that date.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
             }
         },
         confirmButton = {
@@ -133,7 +140,10 @@ fun ForecloseLoanDialog(
             onDismissRequest = { showFinalConfirm = false },
             title = { Text("Foreclose this loan?") },
             text = {
-                Text("This closes the loan and cancels $remainingInstallments remaining installments. It can't be undone.")
+                Text(
+                    "This closes the loan, cancels $remainingInstallments remaining installments and records " +
+                        "${CurrencyFormatter.format(total)} as an expense. It can't be undone."
+                )
             },
             confirmButton = {
                 TextButton(onClick = {

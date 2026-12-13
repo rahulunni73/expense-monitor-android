@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import com.lazycoder.expensemonitor.domain.isInstallmentPayment
 import com.lazycoder.expensemonitor.domain.isSpending
 import com.lazycoder.expensemonitor.domain.periodSummary
 
@@ -221,7 +222,8 @@ class HomeViewModel @Inject constructor(
         // penalty-blind approximation. The linked Transaction's amount already includes
         // any penalty, so this is also more accurate, not just more narrowly scoped.
         val loanById = loans.associateBy { it.id }
-        val linkedLoanTransactionsThisMonth = currentMonthTransactions.filter { it.linkedLoanId != null }
+        val linkedLoanTransactionsThisMonth = currentMonthTransactions
+            .filter { it.linkedLoanId != null && it.isInstallmentPayment }
         val loanPaidThisMonth = linkedLoanTransactionsThisMonth
             .filter { loanById[it.linkedLoanId]?.type == LoanType.LOAN }
             .sumOf { it.amount }
