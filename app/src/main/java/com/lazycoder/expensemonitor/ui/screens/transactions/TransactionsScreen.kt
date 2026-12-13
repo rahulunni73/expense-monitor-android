@@ -49,6 +49,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.lazycoder.expensemonitor.data.local.entity.CategoryType
 import com.lazycoder.expensemonitor.data.local.entity.Transaction
 import com.lazycoder.expensemonitor.ui.components.MonthYearPickerDialog
@@ -72,6 +74,10 @@ fun TransactionsScreen(
     onOpenSearch: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
+    // Read again when the app comes back to the front, so yesterday's entries don't stay
+    // under "Today" when it was left open overnight.
+    var today by remember { mutableStateOf(Date()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { today = Date() }
 
     Scaffold(
         // MainTabsScreen's outer Scaffold already reserves the real bottom-bar space,
@@ -108,7 +114,7 @@ fun TransactionsScreen(
                     grouped.forEach { (dayKey, transactionsForDay) ->
                         stickyHeader(key = dayKey) {
                             DateSectionHeader(
-                                label = dayLabelFor(transactionsForDay.first().date),
+                                label = dayLabelFor(transactionsForDay.first().date, today),
                                 expenseTotal = transactionsForDay
                                     .filter { it.isSpending }
                                     .sumOf { it.amount }
@@ -308,9 +314,9 @@ private fun dayKeyFor(date: Date): Long {
     return calendar.timeInMillis
 }
 
-private fun dayLabelFor(date: Date): String = when (dayKeyFor(date)) {
-    dayKeyFor(Date()) -> "Today"
-    dayKeyFor(Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -1) }.time) -> "Yesterday"
+private fun dayLabelFor(date: Date, today: Date): String = when (dayKeyFor(date)) {
+    dayKeyFor(today) -> "Today"
+    dayKeyFor(Calendar.getInstance().apply { time = today; add(Calendar.DAY_OF_YEAR, -1) }.time) -> "Yesterday"
     else -> SimpleDateFormat("EEEE, d MMMM", Locale.US).format(date)
 }
 

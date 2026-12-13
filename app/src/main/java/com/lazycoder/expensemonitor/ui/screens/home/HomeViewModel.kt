@@ -78,9 +78,9 @@ class HomeViewModel @Inject constructor(
     private val profilePhotoStorage: ProfilePhotoStorage
 ) : ViewModel() {
 
-    // Bumped whenever Home re-enters composition (see onScreenEntered) — the photo lives
-    // in a plain file, not a Flow, so this forces a fresh disk read, matching spec's
-    // "refreshed whenever returning from Profile to Home" rule.
+    // Bumped whenever Home is shown or the app returns to the front (see onScreenStarted).
+    // The photo lives in a plain file and today's date in the clock, not in a Flow, so
+    // nothing else would tell Home that either has changed.
     private val _refreshTrigger = MutableStateFlow(0)
 
     val uiState: StateFlow<HomeUiState> = combine(
@@ -104,7 +104,7 @@ class HomeViewModel @Inject constructor(
         initialValue = HomeUiState(greetingPrefix = currentGreetingPrefix())
     )
 
-    fun onScreenEntered() {
+    fun onScreenStarted() {
         _refreshTrigger.value++
     }
 

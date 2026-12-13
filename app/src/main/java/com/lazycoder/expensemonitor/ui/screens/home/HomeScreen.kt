@@ -32,7 +32,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -44,6 +43,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.lazycoder.expensemonitor.domain.DashboardWidget
 import com.lazycoder.expensemonitor.domain.NextPayment
 import com.lazycoder.expensemonitor.domain.PeriodSummary
@@ -66,11 +67,10 @@ fun HomeScreen(
     val state by viewModel.uiState.collectAsState()
     val amountText: (Double) -> String = { if (state.amountsHidden) "₹••••" else CurrencyFormatter.formatWhole(it) }
 
-    // Re-fires every time Home re-enters composition (e.g. returning from Profile), even
-    // though the underlying ViewModel instance survives navigating away and back — same
-    // seed-on-entry shape as TransactionsViewModel.onSearchScreenEntered().
-    LaunchedEffect(Unit) {
-        viewModel.onScreenEntered()
+    // Fires when Home is shown again (e.g. returning from Profile) and when the app comes
+    // back to the front, where it may be a new day since Home last worked out "today".
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        viewModel.onScreenStarted()
     }
 
     // MainTabsScreen's outer Scaffold already reserves the real bottom-bar space, so
