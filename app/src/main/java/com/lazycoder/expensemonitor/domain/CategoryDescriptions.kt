@@ -1,38 +1,41 @@
 package com.lazycoder.expensemonitor.domain
 
-/** One-line, plain-English explanation of what each system-defined category is meant to
- * cover — shown when the user taps a locked category chip in Manage Categories, so the
- * more specific new taxonomy (e.g. "Groceries & Provisions" vs. "Dining Out") is
- * self-explanatory rather than requiring the user to guess from the name alone.
- * User-created custom categories have no entry here (their tap opens edit, not info). */
+import com.lazycoder.expensemonitor.data.local.CategoryIds
+
+/** One-line, plain-English explanation of what each built-in category covers, shown in
+ * Manage Categories so the short names do not have to be guessed. */
 object CategoryDescriptions {
     val byCategoryId: Map<String, String> = mapOf(
-        "cat-housing" to "Rent, home loan EMI, and society or property charges you pay to keep a roof over your head.",
-        "cat-utility-infrastructure" to "Recurring connectivity bills — mobile, broadband, DTH, and cable.",
-        "cat-financial" to "Credit card bills, loan interest, bank charges, and other borrowing-related costs.",
-        "cat-financial-security" to "Insurance premiums and SIP/mutual fund contributions that protect or grow your money.",
+        "cat2-housing" to "Rent, maintenance charges and property tax.",
+        "cat2-groceries" to "Food you buy to cook at home, including vegetables, fruit and milk.",
+        "cat2-eating-out" to "Meals, tea and snacks bought outside, and food delivery.",
+        "cat2-utilities" to "Electricity, water and cooking gas.",
+        "cat2-mobile-internet" to "Mobile recharge, Wi-Fi and TV.",
+        "cat2-transport" to "Fuel, fares, parking, tolls and vehicle service.",
+        "cat2-home-upkeep" to "Repairs, cleaning supplies and help at home.",
+        "cat2-health" to "Medicines, doctor visits and lab tests.",
+        "cat2-education" to "Fees, books, stationery and courses.",
+        "cat2-shopping" to "Clothes, salon, toiletries, electronics and things for the home.",
+        "cat2-entertainment" to "Movies, outings, subscriptions and trips.",
+        "cat2-family-gifts" to "Money given to family, gifts, festivals and donations.",
 
-        "cat-food" to "Grocery and kirana shopping for staples — rice, atta, dal, oil, spices.",
-        "cat-fresh-foods" to "Perishables bought regularly — vegetables, fruits, milk, meat, eggs.",
-        "cat-household-energy" to "Electricity, gas/LPG, and water bills that keep the household running.",
-        "cat-transport" to "Everyday getting-around costs — fuel, cabs, auto, bus, train, parking, tolls.",
-        "cat-health" to "Doctor visits, medicines, gym, and other healthcare or fitness spending.",
-        "cat-education" to "School fees, tuition, courses, and childcare costs.",
+        CategoryIds.LOAN_EMI to "Monthly payments on a loan from a bank or app.",
+        CategoryIds.CARD_BILL to "Paying your credit card bill.",
+        CategoryIds.INTEREST_CHARGES to "Interest you pay, late fees and bank charges.",
+        CategoryIds.CHIT_SAVINGS to "Chit payments before you collect the chit money.",
+        CategoryIds.CHIT_REPAYMENT to "Chit payments after you have collected the chit money.",
+        CategoryIds.INSURANCE to "Insurance premiums.",
+        CategoryIds.SAVINGS to "SIPs, deposits and other money you put aside.",
 
-        "cat-dining-out" to "Eating outside the home or ordering in — restaurants, cafes, Swiggy/Zomato.",
-        "cat-entertainment" to "Movies, streaming subscriptions, games, and other leisure spending.",
-        "cat-shopping" to "Clothing and personal care — apparel, salon, cosmetics.",
-        "cat-travel" to "Trips and holidays — flights, hotels, tourism.",
-        "cat-festivals-gifting" to "Festival celebrations and gifts given to others.",
-        "cat-gadgets" to "Electronics purchases and upgrades — phones, laptops, accessories.",
+        CategoryIds.BORROWED to "Money a person lent you. Added from Debts.",
+        CategoryIds.PAID_BACK to "Money you returned to a person. Added from Debts.",
+        CategoryIds.LENT to "Money you lent to a person. Added from Debts.",
+        CategoryIds.GOT_BACK to "Money a person returned to you. Added from Debts.",
 
         "cat-salary" to "Regular pay from your job.",
         "cat-freelance" to "Income from freelance work, consulting, or your own business.",
-        "cat-investments" to "Returns from your investments — dividends, interest, mutual funds.",
+        "cat-investments" to "Returns from your investments, such as dividends and fund gains.",
         "cat-gifts" to "Money received as a gift, bonus, cashback, or refund.",
-
-        "cat-loan-chit-payments" to "Auto-tagged on installments marked paid from the EMI & Chit Funds tab.",
-        "cat-debt-repayment" to "Auto-tagged when you record a repayment on money you owe someone.",
-        "cat-debt-collection" to "Auto-tagged when you record a repayment on money owed to you."
+        CategoryIds.INTEREST_RECEIVED to "Interest paid to you."
     )
 }

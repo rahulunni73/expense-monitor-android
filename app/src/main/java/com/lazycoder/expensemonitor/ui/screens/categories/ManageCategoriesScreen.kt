@@ -6,15 +6,19 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
@@ -27,6 +31,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -43,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -54,40 +61,8 @@ import com.lazycoder.expensemonitor.ui.components.CategoryPickerDialog
 import com.lazycoder.expensemonitor.ui.icons.CategoryIcons
 import com.lazycoder.expensemonitor.ui.theme.ExpenseRed
 
-// Section grouping for the Expense grid, matching the confirmed "Comprehensive Indian
-// Daily Expense Categories" taxonomy. Any expense category id not listed here (i.e. every
-// user-created category) falls through to the trailing "Custom" group automatically —
-// no schema change needed. Kept code-only here, same pattern as CategorySynonyms'
-// hardcoded id-keyed map.
-private const val SECTION_FIXED = "Fixed & Obligatory Commitments"
-private const val SECTION_VARIABLE = "Variable Necessities"
-private const val SECTION_DISCRETIONARY = "Discretionary & Lifestyle"
-private const val SECTION_CUSTOM = "Custom"
-
-private val expenseSectionOrder = listOf(SECTION_FIXED, SECTION_VARIABLE, SECTION_DISCRETIONARY)
-
-private val expenseSections: Map<String, String> = mapOf(
-    "cat-housing" to SECTION_FIXED,
-    "cat-utility-infrastructure" to SECTION_FIXED,
-    "cat-financial" to SECTION_FIXED,
-    "cat-financial-security" to SECTION_FIXED,
-    "cat-loan-chit-payments" to SECTION_FIXED,
-    "cat-debt-repayment" to SECTION_FIXED,
-
-    "cat-food" to SECTION_VARIABLE,
-    "cat-fresh-foods" to SECTION_VARIABLE,
-    "cat-household-energy" to SECTION_VARIABLE,
-    "cat-transport" to SECTION_VARIABLE,
-    "cat-health" to SECTION_VARIABLE,
-    "cat-education" to SECTION_VARIABLE,
-
-    "cat-dining-out" to SECTION_DISCRETIONARY,
-    "cat-entertainment" to SECTION_DISCRETIONARY,
-    "cat-shopping" to SECTION_DISCRETIONARY,
-    "cat-travel" to SECTION_DISCRETIONARY,
-    "cat-festivals-gifting" to SECTION_DISCRETIONARY,
-    "cat-gadgets" to SECTION_DISCRETIONARY
-)
+/** Where a new category goes; a null parent is a new income category. */
+private data class AddTarget(val parentId: String?, val type: CategoryType)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -96,10 +71,19 @@ fun ManageCategoriesScreen(
     viewModel: ManageCategoriesViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsState()
-    var showAddDialog by remember { mutableStateOf(false) }
+    var openMainId by remember { mutableStateOf<String?>(null) }
+    var addTarget by remember { mutableStateOf<AddTarget?>(null) }
     var editingCategory by remember { mutableStateOf<Category?>(null) }
     var deletingCategory by remember { mutableStateOf<Category?>(null) }
     var infoCategory by remember { mutableStateOf<Category?>(null) }
+
+    // Built-in locked categories explain themselves; the rest are the user's to change.
+    val onSubcategoryClick: (Category) -> Unit = { category ->
+        if (category.isSystemDefined) infoCategory = category else editingCategory = category
+    }
+    val onSubcategoryLongClick: (Category) -> Unit = { category ->
+        if (!category.isSystemDefined) deletingCategory = category
+    }
 
     Scaffold(
         topBar = {
@@ -108,11 +92,6 @@ fun ManageCategoriesScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { showAddDialog = true }) {
-                        Icon(Icons.Filled.Add, contentDescription = "Add category")
                     }
                 }
             )
@@ -140,81 +119,89 @@ fun ManageCategoriesScreen(
                 ) { Text("Income") }
             }
 
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(4),
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                if (state.type == CategoryType.EXPENSE) {
-                    expenseSectionOrder.forEach { section ->
-                        val sectionCategories = state.categories.filter { expenseSections[it.id] == section }
-                        if (sectionCategories.isNotEmpty()) {
-                            item(span = { GridItemSpan(maxLineSpan) }, key = "header-$section") {
-                                SectionHeader(section)
-                            }
-                            items(sectionCategories, key = { it.id }) { category ->
-                                CategoryChipCell(
-                                    category = category,
-                                    onEdit = { editingCategory = category },
-                                    onDeleteRequested = { deletingCategory = category },
-                                    onInfoRequested = { infoCategory = category }
-                                )
-                            }
-                        }
+            CategoryGrid(modifier = Modifier.fillMaxSize()) {
+                state.sections.forEach { section ->
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "header-${section.title}") {
+                        SectionHeader(section.title, section.subtitle)
                     }
-                    val customCategories = state.categories.filter { it.id !in expenseSections }
-                    if (customCategories.isNotEmpty()) {
-                        item(span = { GridItemSpan(maxLineSpan) }, key = "header-$SECTION_CUSTOM") {
-                            SectionHeader(SECTION_CUSTOM)
-                        }
-                        items(customCategories, key = { it.id }) { category ->
-                            CategoryChipCell(
-                                category = category,
-                                onEdit = { editingCategory = category },
-                                onDeleteRequested = { deletingCategory = category },
-                                onInfoRequested = { infoCategory = category }
-                            )
-                        }
-                    }
-                } else {
-                    items(state.categories, key = { it.id }) { category ->
-                        CategoryChipCell(
+                    items(section.categories, key = { it.id }) { category ->
+                        // A main category opens its subcategories.
+                        val isExpenseMain = category.parentId == null && category.type == CategoryType.EXPENSE
+                        CategoryCell(
                             category = category,
-                            onEdit = { editingCategory = category },
-                            onDeleteRequested = { deletingCategory = category },
-                            onInfoRequested = { infoCategory = category }
+                            onClick = {
+                                if (isExpenseMain) openMainId = category.id else onSubcategoryClick(category)
+                            },
+                            onLongClick = { onSubcategoryLongClick(category) }
                         )
                     }
-                }
-
-                item(key = "new-category-chip") {
-                    NewCategoryChip(onClick = { showAddDialog = true })
+                    if (section.canAdd) {
+                        item(key = "add-${section.title}") {
+                            AddCell(onClick = { addTarget = AddTarget(section.addParentId, state.type) })
+                        }
+                    }
                 }
             }
         }
     }
 
-    if (showAddDialog) {
+    state.categories.firstOrNull { it.id == openMainId }?.let { main ->
+        ModalBottomSheet(
+            onDismissRequest = { openMainId = null },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ) {
+            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(CategoryIcons.iconFor(main.icon), contentDescription = null)
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(main.name, style = MaterialTheme.typography.titleLarge)
+                }
+                CategoryDescriptions.byCategoryId[main.id]?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+                SectionHeader("Subcategories", "Tap to edit, long-press to delete.")
+            }
+            CategoryGrid(modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
+                items(state.subcategoriesOf(main.id), key = { it.id }) { category ->
+                    CategoryCell(
+                        category = category,
+                        onClick = { onSubcategoryClick(category) },
+                        onLongClick = { onSubcategoryLongClick(category) }
+                    )
+                }
+                item(key = "add-subcategory") {
+                    AddCell(onClick = { addTarget = AddTarget(main.id, main.type) })
+                }
+            }
+        }
+    }
+
+    addTarget?.let { target ->
         CategoryPickerDialog(
-            title = "New Category",
+            title = if (target.parentId == null) "New Category" else "New Subcategory",
             confirmLabel = "Create",
-            onDismiss = { showAddDialog = false },
+            isNameTaken = { state.isNameTaken(it, target.parentId, target.type) },
+            onDismiss = { addTarget = null },
             onConfirm = { name, icon, description ->
-                viewModel.addCategory(name, icon, description)
-                showAddDialog = false
+                viewModel.addCategory(name, icon, description, target.parentId, target.type)
+                addTarget = null
             }
         )
     }
 
     editingCategory?.let { category ->
         CategoryPickerDialog(
-            title = "Edit Category",
+            title = if (category.parentId == null) "Edit Category" else "Edit Subcategory",
             confirmLabel = "Save",
             initialName = category.name,
             initialIcon = category.icon,
             initialDescription = category.description ?: "",
+            isNameTaken = { state.isNameTaken(it, category.parentId, category.type, excludingId = category.id) },
             onDismiss = { editingCategory = null },
             onConfirm = { name, icon, description ->
                 viewModel.editCategory(category, name, icon, description)
@@ -226,8 +213,17 @@ fun ManageCategoriesScreen(
     deletingCategory?.let { category ->
         AlertDialog(
             onDismissRequest = { deletingCategory = null },
-            title = { Text("Delete this category?") },
-            text = { Text("Transactions that already used it keep their existing name and icon.") },
+            title = { Text("Delete ${category.name}?") },
+            text = {
+                val main = state.categories.firstOrNull { it.id == category.parentId }
+                Text(
+                    if (main != null) {
+                        "Its entries move to ${main.name}."
+                    } else {
+                        "Transactions that already used it keep their existing name and icon."
+                    }
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.deleteCategory(category)
@@ -241,25 +237,20 @@ fun ManageCategoriesScreen(
     }
 
     infoCategory?.let { category ->
-        val examples = CategorySynonyms.byCategoryId[category.id].orEmpty().take(4)
         AlertDialog(
             onDismissRequest = { infoCategory = null },
-            icon = {
-                Icon(CategoryIcons.iconFor(category.icon), contentDescription = null)
-            },
+            icon = { Icon(CategoryIcons.iconFor(category.icon), contentDescription = null) },
             title = { Text(category.name) },
             text = {
+                val examples = CategorySynonyms.byCategoryId[category.id].orEmpty().take(4)
                 Column {
-                    Text(
-                        CategoryDescriptions.byCategoryId[category.id]
-                            ?: "A system-defined category."
-                    )
+                    Text(CategoryDescriptions.byCategoryId[category.id] ?: "A built-in category.")
                     if (examples.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             "e.g. ${examples.joinToString(", ")}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 8.dp)
                         )
                     }
                 }
@@ -272,38 +263,55 @@ fun ManageCategoriesScreen(
 }
 
 @Composable
-private fun SectionHeader(title: String) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 4.dp, bottom = 4.dp)
+private fun CategoryGrid(modifier: Modifier, content: LazyGridScope.() -> Unit) {
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(3),
+        modifier = modifier,
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        content = content
     )
 }
 
-/** System-defined categories render locked with a lock badge; tapping one opens a
- * read-only info dialog explaining what it's for (edit/delete stay unavailable).
- * User-created categories are tappable to edit and long-pressable to delete — a grid
- * replacement for the old list's swipe-to-delete, which doesn't translate well to a grid
- * cell. */
+@Composable
+private fun SectionHeader(title: String, subtitle: String?) {
+    Column(modifier = Modifier.padding(top = 4.dp, bottom = 4.dp)) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (subtitle != null) {
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun CategoryChipCell(
-    category: Category,
-    onEdit: () -> Unit,
-    onDeleteRequested: () -> Unit,
-    onInfoRequested: () -> Unit
-) {
+private fun CategoryCell(category: Category, onClick: () -> Unit, onLongClick: () -> Unit) {
+    CircleCell(
+        label = category.name,
+        icon = CategoryIcons.iconFor(category.icon),
+        locked = category.isSystemDefined,
+        modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
+    )
+}
+
+@Composable
+private fun AddCell(onClick: () -> Unit) {
+    CircleCell(label = "Add", icon = Icons.Filled.Add, modifier = Modifier.clickable(onClick = onClick))
+}
+
+@Composable
+private fun CircleCell(label: String, icon: ImageVector, modifier: Modifier, locked: Boolean = false) {
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(
-                if (category.isSystemDefined) {
-                    Modifier.clickable(onClick = onInfoRequested)
-                } else {
-                    Modifier.combinedClickable(onClick = onEdit, onLongClick = onDeleteRequested)
-                }
-            ),
+        modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box {
@@ -313,14 +321,10 @@ private fun CategoryChipCell(
                 modifier = Modifier.size(56.dp)
             ) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Icon(
-                        CategoryIcons.iconFor(category.icon),
-                        contentDescription = category.name,
-                        tint = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
+                    Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
                 }
             }
-            if (category.isSystemDefined) {
+            if (locked) {
                 Surface(
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.surface,
@@ -331,7 +335,7 @@ private fun CategoryChipCell(
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Icon(
                             Icons.Filled.Lock,
-                            contentDescription = "System category",
+                            contentDescription = "Built-in category",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(12.dp)
                         )
@@ -341,37 +345,10 @@ private fun CategoryChipCell(
         }
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            text = category.name,
+            text = label,
             style = MaterialTheme.typography.labelSmall,
             textAlign = TextAlign.Center,
             maxLines = 2
-        )
-    }
-}
-
-@Composable
-private fun NewCategoryChip(onClick: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            modifier = Modifier.size(56.dp)
-        ) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.Add, contentDescription = "New category")
-            }
-        }
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = "New",
-            style = MaterialTheme.typography.labelSmall,
-            textAlign = TextAlign.Center,
-            maxLines = 1
         )
     }
 }

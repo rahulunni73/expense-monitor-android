@@ -33,18 +33,30 @@ fun CategoryPickerDialog(
     confirmLabel: String = "Create",
     initialName: String = "",
     initialIcon: String = CategoryIcons.palette.first(),
-    initialDescription: String = ""
+    initialDescription: String = "",
+    isNameTaken: (String) -> Boolean = { false }
 ) {
     var name by remember { mutableStateOf(initialName) }
     var selectedIcon by remember { mutableStateOf(initialIcon) }
     var description by remember { mutableStateOf(initialDescription) }
+    val nameTaken = isNameTaken(name)
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
             Column {
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") })
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Name") },
+                    isError = nameTaken,
+                    supportingText = if (nameTaken) {
+                        { Text("That name is already used here") }
+                    } else {
+                        null
+                    }
+                )
                 OutlinedTextField(
                     value = description,
                     onValueChange = { description = it },
@@ -76,7 +88,7 @@ fun CategoryPickerDialog(
         confirmButton = {
             TextButton(
                 onClick = { onConfirm(name, selectedIcon, description.trim().ifBlank { null }) },
-                enabled = name.isNotBlank()
+                enabled = name.isNotBlank() && !nameTaken
             ) {
                 Text(confirmLabel)
             }
