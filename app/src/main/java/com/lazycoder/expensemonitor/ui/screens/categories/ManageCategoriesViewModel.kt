@@ -6,6 +6,7 @@ import com.lazycoder.expensemonitor.data.local.entity.Category
 import com.lazycoder.expensemonitor.data.local.entity.CategoryType
 import com.lazycoder.expensemonitor.data.repository.CategoryRepository
 import com.lazycoder.expensemonitor.data.repository.TransactionRepository
+import com.lazycoder.expensemonitor.domain.selectableMainCategories
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.UUID
 import javax.inject.Inject
@@ -35,7 +36,7 @@ class ManageCategoriesViewModel @Inject constructor(
     ) { categories, type ->
         ManageCategoriesUiState(
             type = type,
-            categories = categories.filter { it.type == type }.sortedBy { it.name }
+            categories = categories.selectableMainCategories(type)
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ManageCategoriesUiState())
 

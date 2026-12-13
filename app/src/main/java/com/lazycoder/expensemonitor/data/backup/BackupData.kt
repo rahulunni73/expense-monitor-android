@@ -30,7 +30,8 @@ data class TransactionBackup(
     val linkedChitFundId: String? = null,
     val linkedInstallmentNumber: Int? = null,
     val linkedDebtId: String? = null,
-    val lastModified: String
+    val lastModified: String,
+    val categoryId: String? = null
 )
 
 @Serializable
@@ -41,7 +42,9 @@ data class CategoryBackup(
     val type: String,
     val isSystemDefined: Boolean = false,
     val budgetAmount: Double? = null,
-    val description: String? = null
+    val description: String? = null,
+    val parentId: String? = null,
+    val isArchived: Boolean = false
 )
 
 @Serializable

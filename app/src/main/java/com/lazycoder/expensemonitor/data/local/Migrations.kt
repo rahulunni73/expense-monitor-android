@@ -56,3 +56,15 @@ val MIGRATION_5_6 = object : Migration(5, 6) {
         db.execSQL("ALTER TABLE loans ADD COLUMN foreclosureFee REAL DEFAULT NULL")
     }
 }
+
+/** Two-level categories. Old categories are archived rather than renamed or deleted, and
+ * no transaction is touched: an old entry is simply one whose categoryId is null. Income
+ * categories stay in use, except the old debt-collection one. */
+val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE categories ADD COLUMN parentId TEXT DEFAULT NULL")
+        db.execSQL("ALTER TABLE categories ADD COLUMN isArchived INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE transactions ADD COLUMN categoryId TEXT DEFAULT NULL")
+        db.execSQL("UPDATE categories SET isArchived = 1 WHERE type = 'EXPENSE' OR id = 'cat-debt-collection'")
+    }
+}

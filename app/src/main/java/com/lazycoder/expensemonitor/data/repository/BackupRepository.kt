@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.lazycoder.expensemonitor.data.backup.BackupData
 import com.lazycoder.expensemonitor.data.backup.IsoDate
 import com.lazycoder.expensemonitor.data.backup.SettingsBackup
+import com.lazycoder.expensemonitor.data.backup.categoriesAfterRestore
 import com.lazycoder.expensemonitor.data.backup.toBackup
 import com.lazycoder.expensemonitor.data.backup.toEntity
 import com.lazycoder.expensemonitor.data.local.AppDatabase
@@ -89,7 +90,7 @@ class BackupRepository @Inject constructor(
             debtDao.deleteAll()
 
             transactionDao.insertAll(data.transactions.map { it.toEntity() })
-            categoryDao.insertAll(data.categories.map { it.toEntity() })
+            categoryDao.insertAll(categoriesAfterRestore(data.categories.map { it.toEntity() }))
             loanDao.insertAll(data.loans.map { it.toEntity() })
             chitFundDao.insertAll(data.chitFunds.map { it.toEntity() })
             debtDao.insertAll(data.debts.map { it.toEntity() })

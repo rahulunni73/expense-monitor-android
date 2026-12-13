@@ -45,6 +45,12 @@ android {
         }
     }
     buildTypes {
+        debug {
+            // Temporary, for the category redesign branch: installs the test build next to
+            // the daily app. This branch moves the database to version 7, which a build from
+            // main can no longer open. Remove before merging to main.
+            applicationIdSuffix = ".redesign"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -67,6 +73,10 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+    // MigrationTestHelper reads the exported schemas from the test APK's assets.
+    sourceSets {
+        getByName("androidTest").assets.srcDir("$projectDir/schemas")
     }
     ksp {
      arg("room.schemaLocation", "$projectDir/schemas")
@@ -105,6 +115,7 @@ dependencies {
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.room.testing)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)

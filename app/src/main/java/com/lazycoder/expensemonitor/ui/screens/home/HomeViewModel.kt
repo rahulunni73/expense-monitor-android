@@ -268,7 +268,7 @@ class HomeViewModel @Inject constructor(
         }
         val upcoming = (loanCandidates + chitFundCandidates).minByOrNull { it.dueDate }
 
-        val budgetedCategories = categories.filter { it.type == CategoryType.EXPENSE && it.budgetAmount != null }
+        val budgetedCategories = categories.filter { it.type == CategoryType.EXPENSE && !it.isArchived && it.budgetAmount != null }
         val hasBudgetPlan = budgetPeriod != null && budgetedCategories.isNotEmpty()
         val budgetRange = if (budgetPeriod == BudgetPeriod.YEAR) {
             ReportPeriod.rangeFor(ReportGranularity.YEAR, Date())

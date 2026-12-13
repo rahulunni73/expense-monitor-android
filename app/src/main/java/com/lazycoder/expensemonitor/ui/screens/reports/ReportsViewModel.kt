@@ -129,7 +129,7 @@ class ReportsViewModel @Inject constructor(
             return ReportsUiState(
                 granularity = granularity,
                 periodLabel = "Select date range",
-                hasBudgetPlan = categories.any { it.budgetAmount != null }
+                hasBudgetPlan = categories.any { !it.isArchived && it.budgetAmount != null }
             )
         }
         val periodTransactions = transactions.filter { it.date >= range.start && it.date < range.endExclusive }
@@ -154,7 +154,7 @@ class ReportsViewModel @Inject constructor(
             breakdownSlices = breakdownSlices(periodTransactions),
             burdenRatioText = burdenText,
             burdenRatioFraction = burdenFraction,
-            hasBudgetPlan = categories.any { it.budgetAmount != null },
+            hasBudgetPlan = categories.any { !it.isArchived && it.budgetAmount != null },
             periodTransactions = periodTransactions
         )
     }

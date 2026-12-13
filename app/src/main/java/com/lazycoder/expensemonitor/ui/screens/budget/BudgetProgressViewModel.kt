@@ -11,6 +11,7 @@ import com.lazycoder.expensemonitor.data.repository.TransactionRepository
 import com.lazycoder.expensemonitor.domain.BudgetPeriod
 import com.lazycoder.expensemonitor.domain.ReportGranularity
 import com.lazycoder.expensemonitor.domain.ReportPeriod
+import com.lazycoder.expensemonitor.domain.selectableMainCategories
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.Date
 import javax.inject.Inject
@@ -58,7 +59,7 @@ class BudgetProgressViewModel @Inject constructor(
             .groupBy { it.category }
             .mapValues { (_, txns) -> txns.sumOf { it.amount } }
 
-        val expenseCategories = categories.filter { it.type == CategoryType.EXPENSE }.sortedBy { it.name }
+        val expenseCategories = categories.selectableMainCategories(CategoryType.EXPENSE).sortedBy { it.name }
         val budgetedCategories = expenseCategories.filter { it.budgetAmount != null }
 
         val totalSpent = budgetedCategories.sumOf { spentByCategory[it.name] ?: 0.0 }

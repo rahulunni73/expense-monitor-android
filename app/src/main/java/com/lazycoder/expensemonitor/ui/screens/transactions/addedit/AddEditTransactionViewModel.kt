@@ -10,6 +10,7 @@ import com.lazycoder.expensemonitor.data.local.entity.Transaction
 import com.lazycoder.expensemonitor.data.repository.CategoryRepository
 import com.lazycoder.expensemonitor.data.repository.TransactionRepository
 import com.lazycoder.expensemonitor.domain.VoiceTransactionParser
+import com.lazycoder.expensemonitor.domain.selectableMainCategories
 import com.lazycoder.expensemonitor.navigation.RootDestination
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,7 +39,7 @@ data class AddEditTransactionUiState(
     val hasAppliedVoiceEntry: Boolean = false
 ) {
     val categoriesForType: List<Category>
-        get() = allCategories.filter { it.type == type }.sortedBy { it.name }
+        get() = allCategories.selectableMainCategories(type)
     val hasPendingOperation: Boolean get() = pendingOperator != null
     val displayAmount: String
         get() = if (pendingOperator != null && firstOperand != null) {
@@ -80,7 +81,10 @@ class AddEditTransactionViewModel @Inject constructor(
                 it.copy(
                     type = existing.type,
                     amountInput = formatAmountForInput(existing.amount),
-                    selectedCategory = categories.firstOrNull { c -> c.name == existing.category },
+                    selectedCategory = categories.firstOrNull { c -> c.id == existing.categoryId }
+                        // An old entry belongs to the archived category of that name,
+                        // even when a new category happens to share the name.
+                        ?: categories.filter { c -> c.name == existing.category }.maxByOrNull { c -> c.isArchived },
                     date = existing.date,
                     note = existing.title
                 )
@@ -168,7 +172,7 @@ class AddEditTransactionViewModel @Inject constructor(
      * user to pick manually, and the date always resets to today regardless of whatever
      * was previously set, per spec's "voice logging is inherently in-the-moment" rule. */
     fun onVoiceTranscript(transcript: String) {
-        val result = VoiceTransactionParser.parse(transcript, _uiState.value.allCategories)
+        val result = VoiceTransactionParser.parse(transcript, _uiState.value.allCategories.filterNot { it.isArchived })
         _uiState.update { state ->
             state.copy(
                 type = result.type,
@@ -217,6 +221,8 @@ class AddEditTransactionViewModel @Inject constructor(
         // untouched — keeps the Transactions list consistent regardless of whether the
         // user happened to type in lowercase, without imposing Title Case on every word.
         val note = state.note.replaceFirstChar { it.uppercaseChar() }
+        // Stays null when an old entry is edited without changing its old category.
+        val categoryId = category.id.takeIf { !category.isArchived }
         viewModelScope.launch {
             if (transactionId != null) {
                 val existing = transactionRepository.fetchAll().firstOrNull { it.id == transactionId }
@@ -229,6 +235,7 @@ class AddEditTransactionViewModel @Inject constructor(
                     date = state.date,
                     categoryIcon = category.icon
                 )).copy(
+                    categoryId = categoryId,
                     title = note,
                     amount = state.amount,
                     category = category.name,
@@ -247,7 +254,8 @@ class AddEditTransactionViewModel @Inject constructor(
                         category = category.name,
                         type = state.type,
                         date = state.date,
-                        categoryIcon = category.icon
+                        categoryIcon = category.icon,
+                        categoryId = categoryId
                     )
                 )
             }

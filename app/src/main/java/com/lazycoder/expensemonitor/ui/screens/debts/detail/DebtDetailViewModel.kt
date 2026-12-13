@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import com.lazycoder.expensemonitor.data.local.CategoryIds
 import com.lazycoder.expensemonitor.data.local.entity.Debt
 import com.lazycoder.expensemonitor.data.local.entity.DebtDirection
 import com.lazycoder.expensemonitor.data.local.entity.Transaction
@@ -75,15 +76,15 @@ class DebtDetailViewModel @Inject constructor(
 
     private suspend fun recordLinkedTransaction(debt: Debt, amount: Double) {
         val categoryId = if (debt.direction == DebtDirection.OWED_BY_ME) {
-            DEBT_REPAYMENT_CATEGORY_ID
+            CategoryIds.PAID_BACK
         } else {
-            DEBT_COLLECTION_CATEGORY_ID
+            CategoryIds.GOT_BACK
         }
         val category = categoryRepository.fetchAll().firstOrNull { it.id == categoryId } ?: return
         val title = if (debt.direction == DebtDirection.OWED_BY_ME) {
-            "Repayment to ${debt.personName}"
+            "Paid back to ${debt.personName}"
         } else {
-            "Repayment from ${debt.personName}"
+            "Got back from ${debt.personName}"
         }
         transactionRepository.add(
             Transaction(
@@ -94,14 +95,10 @@ class DebtDetailViewModel @Inject constructor(
                 type = category.type,
                 date = Date(),
                 categoryIcon = category.icon,
+                categoryId = category.id,
                 linkedDebtId = debt.id
             )
         )
-    }
-
-    private companion object {
-        const val DEBT_REPAYMENT_CATEGORY_ID = "cat-debt-repayment"
-        const val DEBT_COLLECTION_CATEGORY_ID = "cat-debt-collection"
     }
 
     fun deleteDebt(onDeleted: () -> Unit) {

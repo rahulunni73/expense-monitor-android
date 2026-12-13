@@ -22,10 +22,6 @@ class MarkInstallmentPaidUseCase @Inject constructor(
     private val transactionRepository: TransactionRepository,
     private val categoryRepository: CategoryRepository
 ) {
-    companion object {
-        const val LOAN_CHIT_CATEGORY_ID = "cat-financial"
-    }
-
     suspend fun markLoanInstallmentPaid(
         loan: Loan,
         installmentNumber: Int,
@@ -33,7 +29,8 @@ class MarkInstallmentPaidUseCase @Inject constructor(
         penalty: Double,
         loanRepository: LoanRepository
     ) {
-        val category = categoryRepository.fetchAll().first { it.id == LOAN_CHIT_CATEGORY_ID }
+        val categoryId = installmentCategoryId(loan.type)
+        val category = categoryRepository.fetchAll().first { it.id == categoryId }
         loanRepository.update(
             loan.copy(
                 paidInstallments = loan.paidInstallments + installmentNumber,
@@ -48,6 +45,7 @@ class MarkInstallmentPaidUseCase @Inject constructor(
                 baseAmount = loan.installmentAmount,
                 penalty = penalty,
                 paidDate = paidDate,
+                categoryId = category.id,
                 categoryName = category.name,
                 categoryIcon = category.icon,
                 linkedLoanId = loan.id,
@@ -63,7 +61,8 @@ class MarkInstallmentPaidUseCase @Inject constructor(
         penalty: Double,
         chitFundRepository: ChitFundRepository
     ) {
-        val category = categoryRepository.fetchAll().first { it.id == LOAN_CHIT_CATEGORY_ID }
+        val categoryId = chitContributionCategoryId(chitFund, installmentNumber)
+        val category = categoryRepository.fetchAll().first { it.id == categoryId }
         chitFundRepository.update(
             chitFund.copy(
                 paidContributions = chitFund.paidContributions + installmentNumber,
@@ -78,6 +77,7 @@ class MarkInstallmentPaidUseCase @Inject constructor(
                 baseAmount = chitFund.monthlyContribution,
                 penalty = penalty,
                 paidDate = paidDate,
+                categoryId = category.id,
                 categoryName = category.name,
                 categoryIcon = category.icon,
                 linkedLoanId = null,
@@ -135,6 +135,7 @@ class MarkInstallmentPaidUseCase @Inject constructor(
         baseAmount: Double,
         penalty: Double,
         paidDate: Date,
+        categoryId: String,
         categoryName: String,
         categoryIcon: String,
         linkedLoanId: String?,
@@ -151,6 +152,7 @@ class MarkInstallmentPaidUseCase @Inject constructor(
         type = CategoryType.EXPENSE,
         date = paidDate,
         categoryIcon = categoryIcon,
+        categoryId = categoryId,
         note = null,
         linkedLoanId = linkedLoanId,
         linkedChitFundId = linkedChitFundId,

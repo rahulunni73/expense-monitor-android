@@ -4,7 +4,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
+import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AttachMoney
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Paid
+import androidx.compose.material.icons.filled.Percent
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.PersonRemove
+import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.CreditCard
@@ -54,7 +62,15 @@ object CategoryIcons {
         "shield.fill" to Icons.Filled.Shield,
         "person.2.fill" to Icons.Filled.Groups,
         "cart.fill" to Icons.Filled.ShoppingCart,
-        "leaf.fill" to Icons.Filled.Eco
+        "leaf.fill" to Icons.Filled.Eco,
+        "iphone" to Icons.Filled.Smartphone,
+        "wrench.fill" to Icons.Filled.Build,
+        "building.columns.fill" to Icons.Filled.AccountBalance,
+        "percent" to Icons.Filled.Percent,
+        "arrow.uturn.backward" to Icons.Filled.Replay,
+        "person.badge.plus" to Icons.Filled.PersonAdd,
+        "person.badge.minus" to Icons.Filled.PersonRemove,
+        "dollarsign.circle.fill" to Icons.Filled.Paid
     )
 
     private val fallback: ImageVector = Icons.AutoMirrored.Filled.Label

@@ -22,7 +22,7 @@ import com.lazycoder.expensemonitor.data.local.entity.Transaction
         ChitFund::class,
         Debt::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = true
 )
 @TypeConverters(Converters::class)

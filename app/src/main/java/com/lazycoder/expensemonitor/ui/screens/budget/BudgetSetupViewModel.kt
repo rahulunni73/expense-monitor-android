@@ -7,6 +7,7 @@ import com.lazycoder.expensemonitor.data.local.entity.CategoryType
 import com.lazycoder.expensemonitor.data.preferences.UserPreferencesRepository
 import com.lazycoder.expensemonitor.data.repository.CategoryRepository
 import com.lazycoder.expensemonitor.domain.BudgetPeriod
+import com.lazycoder.expensemonitor.domain.selectableMainCategories
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,7 +38,7 @@ class BudgetSetupViewModel @Inject constructor(
         viewModelScope.launch {
             val existingPeriod = userPreferencesRepository.budgetPeriod.first() ?: BudgetPeriod.MONTH
             val expenseCategories = categoryRepository.fetchAll()
-                .filter { it.type == CategoryType.EXPENSE }
+                .selectableMainCategories(CategoryType.EXPENSE)
                 .sortedBy { it.name }
             _uiState.value = BudgetSetupUiState(
                 period = existingPeriod,

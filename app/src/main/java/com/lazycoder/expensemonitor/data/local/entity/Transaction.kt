@@ -19,6 +19,9 @@ data class Transaction(
     val linkedChitFundId: String? = null,
     val linkedInstallmentNumber: Int? = null,
     val linkedDebtId: String? = null,
+    // The chosen category or subcategory. Null = entry made before two-level categories,
+    // which keeps being read by its `category` name alone.
+    val categoryId: String? = null,
     val lastModified: Date = Date()
 )
 

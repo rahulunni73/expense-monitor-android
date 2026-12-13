@@ -40,7 +40,8 @@ fun Transaction.toBackup(): TransactionBackup = TransactionBackup(
     linkedChitFundId = linkedChitFundId,
     linkedInstallmentNumber = linkedInstallmentNumber,
     linkedDebtId = linkedDebtId,
-    lastModified = IsoDate.format(lastModified)
+    lastModified = IsoDate.format(lastModified),
+    categoryId = categoryId
 )
 
 fun TransactionBackup.toEntity(): Transaction = Transaction(
@@ -56,7 +57,8 @@ fun TransactionBackup.toEntity(): Transaction = Transaction(
     linkedChitFundId = linkedChitFundId,
     linkedInstallmentNumber = linkedInstallmentNumber,
     linkedDebtId = linkedDebtId,
-    lastModified = IsoDate.parse(lastModified)
+    lastModified = IsoDate.parse(lastModified),
+    categoryId = categoryId
 )
 
 fun Category.toBackup(): CategoryBackup = CategoryBackup(
@@ -66,7 +68,9 @@ fun Category.toBackup(): CategoryBackup = CategoryBackup(
     type = type.name,
     isSystemDefined = isSystemDefined,
     budgetAmount = budgetAmount,
-    description = description
+    description = description,
+    parentId = parentId,
+    isArchived = isArchived
 )
 
 fun CategoryBackup.toEntity(): Category = Category(
@@ -76,7 +80,9 @@ fun CategoryBackup.toEntity(): Category = Category(
     type = CategoryType.valueOf(type),
     isSystemDefined = isSystemDefined,
     budgetAmount = budgetAmount,
-    description = description
+    description = description,
+    parentId = parentId,
+    isArchived = isArchived
 )
 
 fun Loan.toBackup(): LoanBackup = LoanBackup(
