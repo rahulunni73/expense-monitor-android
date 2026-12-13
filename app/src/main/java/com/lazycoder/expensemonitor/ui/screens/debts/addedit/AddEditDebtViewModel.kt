@@ -7,6 +7,10 @@ import androidx.navigation.toRoute
 import com.lazycoder.expensemonitor.data.local.entity.Debt
 import com.lazycoder.expensemonitor.data.local.entity.DebtDirection
 import com.lazycoder.expensemonitor.data.repository.DebtRepository
+import com.lazycoder.expensemonitor.data.repository.TransactionRepository
+import com.lazycoder.expensemonitor.domain.DebtEntryKind
+import com.lazycoder.expensemonitor.domain.DebtLedger
+import com.lazycoder.expensemonitor.domain.debtEntryKind
 import com.lazycoder.expensemonitor.navigation.RootDestination
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.Date
@@ -24,16 +28,24 @@ data class AddEditDebtUiState(
     val personName: String = "",
     val amount: String = "",
     val note: String = "",
-    val date: Date = Date()
+    val date: Date = Date(),
+    val amountRepaid: Double = 0.0,
+    // Which way the money went cannot change once repayments or interest are recorded.
+    val directionLocked: Boolean = false,
+    val hasOpeningEntry: Boolean = false
 ) {
+    val belowRepaid: Boolean
+        get() = amount.toDoubleOrNull()?.let { it < amountRepaid - 0.005 } ?: false
     val canSave: Boolean
-        get() = personName.isNotBlank() && (amount.toDoubleOrNull() ?: 0.0) > 0
+        get() = personName.isNotBlank() && (amount.toDoubleOrNull() ?: 0.0) > 0 && !belowRepaid
 }
 
 @HiltViewModel
 class AddEditDebtViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    private val debtRepository: DebtRepository
+    private val debtRepository: DebtRepository,
+    private val transactionRepository: TransactionRepository,
+    private val debtLedger: DebtLedger
 ) : ViewModel() {
 
     private val debtId: String? = savedStateHandle.toRoute<RootDestination.AddEditDebt>().debtId
@@ -47,13 +59,19 @@ class AddEditDebtViewModel @Inject constructor(
             viewModelScope.launch {
                 val existing = debtRepository.fetchAll().firstOrNull { it.id == id } ?: return@launch
                 originalDebt = existing
+                val kinds = transactionRepository.fetchAll()
+                    .filter { entry -> entry.linkedDebtId == id }
+                    .map { entry -> entry.debtEntryKind }
                 _uiState.update {
                     it.copy(
                         direction = existing.direction,
                         personName = existing.personName,
                         amount = formatAmount(existing.amount),
                         note = existing.note ?: "",
-                        date = existing.date
+                        date = existing.date,
+                        amountRepaid = existing.amountRepaid,
+                        directionLocked = existing.amountRepaid > 0 || kinds.any { kind -> kind != DebtEntryKind.OPENING },
+                        hasOpeningEntry = DebtEntryKind.OPENING in kinds
                     )
                 }
             }
@@ -98,7 +116,7 @@ class AddEditDebtViewModel @Inject constructor(
                 date = state.date,
                 note = state.note.trim().ifBlank { null }
             )
-            if (originalDebt != null) debtRepository.update(updated) else debtRepository.add(updated)
+            if (originalDebt != null) debtLedger.edit(updated) else debtLedger.create(updated)
             onSaved()
         }
     }

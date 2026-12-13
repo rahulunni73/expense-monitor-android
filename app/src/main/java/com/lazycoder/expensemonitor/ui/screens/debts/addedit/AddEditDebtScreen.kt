@@ -38,6 +38,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.lazycoder.expensemonitor.data.local.entity.DebtDirection
 import com.lazycoder.expensemonitor.ui.components.CancelHeader
 import com.lazycoder.expensemonitor.ui.components.LabeledInputField
+import com.lazycoder.expensemonitor.util.CurrencyFormatter
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -70,11 +71,13 @@ fun AddEditDebtScreen(
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                     SegmentedButton(
                         selected = state.direction == DebtDirection.OWED_TO_ME,
+                        enabled = !state.directionLocked,
                         onClick = { viewModel.onDirectionSelected(DebtDirection.OWED_TO_ME) },
                         shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)
                     ) { Text(DebtDirection.OWED_TO_ME.title) }
                     SegmentedButton(
                         selected = state.direction == DebtDirection.OWED_BY_ME,
+                        enabled = !state.directionLocked,
                         onClick = { viewModel.onDirectionSelected(DebtDirection.OWED_BY_ME) },
                         shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2)
                     ) { Text(DebtDirection.OWED_BY_ME.title) }
@@ -94,6 +97,13 @@ fun AddEditDebtScreen(
                     leadingText = "₹",
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
+                if (state.belowRepaid) {
+                    Text(
+                        "Already repaid ${CurrencyFormatter.format(state.amountRepaid)}; the amount cannot be lower.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
                 LabeledInputField(
                     label = "Note (optional)",
                     value = state.note,
@@ -113,6 +123,12 @@ fun AddEditDebtScreen(
                     Text("Date", color = MaterialTheme.colorScheme.primary)
                     Text(formatDate(state.date), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+
+                Text(
+                    text = recordingHint(state),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
 
                 Button(
                     onClick = { viewModel.save(onDone) },
@@ -139,6 +155,23 @@ fun AddEditDebtScreen(
         ) {
             DatePicker(state = datePickerState)
         }
+    }
+}
+
+/** Says what saving will do to Transactions and the totals. */
+private fun recordingHint(state: AddEditDebtUiState): String {
+    if (state.isEditMode) {
+        return if (state.hasOpeningEntry) {
+            "Saving updates the entry recorded for this debt."
+        } else {
+            "This debt was added without an entry, so saving changes nothing in Transactions."
+        }
+    }
+    val amount = state.amount.toDoubleOrNull()?.takeIf { it > 0 }?.let(CurrencyFormatter::format) ?: "the amount"
+    return if (state.direction == DebtDirection.OWED_BY_ME) {
+        "Records $amount as money you borrowed. Your balance goes up; it is not counted as income."
+    } else {
+        "Records $amount as money you lent. Your balance goes down; it is not counted as spending."
     }
 }
 

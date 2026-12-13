@@ -8,6 +8,7 @@ import com.lazycoder.expensemonitor.data.local.entity.Category
 import com.lazycoder.expensemonitor.data.local.entity.CategoryType
 import com.lazycoder.expensemonitor.data.local.entity.Transaction
 import com.lazycoder.expensemonitor.data.repository.CategoryRepository
+import com.lazycoder.expensemonitor.data.repository.DebtRepository
 import com.lazycoder.expensemonitor.data.repository.TransactionRepository
 import com.lazycoder.expensemonitor.data.local.CategoryIds
 import com.lazycoder.expensemonitor.domain.VoiceTransactionParser
@@ -37,6 +38,8 @@ data class AddEditTransactionUiState(
     val selectedCategory: Category? = null,
     // What an entry being edited already had, so it can be saved again unchanged.
     val savedCategoryId: String? = null,
+    // Set when the entry belongs to a debt: it is then shown, not edited.
+    val debtEntry: Transaction? = null,
     val date: Date = Date(),
     val note: String = "",
     // Voice entry can populate amount/note without ever matching a category (pure
@@ -84,7 +87,8 @@ data class AddEditTransactionUiState(
 class AddEditTransactionViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val transactionRepository: TransactionRepository,
-    private val categoryRepository: CategoryRepository
+    private val categoryRepository: CategoryRepository,
+    private val debtRepository: DebtRepository
 ) : ViewModel() {
 
     private val transactionId: String? =
@@ -106,6 +110,9 @@ class AddEditTransactionViewModel @Inject constructor(
         viewModelScope.launch {
             val existing = transactionRepository.fetchAll().firstOrNull { it.id == id } ?: return@launch
             val categories = categoryRepository.fetchAll()
+            // An entry left behind by a debt that no longer exists stays editable.
+            val belongsToDebt = existing.linkedDebtId != null &&
+                debtRepository.fetchAll().any { it.id == existing.linkedDebtId }
             _uiState.update {
                 it.copy(
                     type = existing.type,
@@ -115,6 +122,7 @@ class AddEditTransactionViewModel @Inject constructor(
                         // even when a new category happens to share the name.
                         ?: categories.filter { c -> c.name == existing.category }.maxByOrNull { c -> c.isArchived },
                     savedCategoryId = existing.categoryId,
+                    debtEntry = existing.takeIf { belongsToDebt },
                     date = existing.date,
                     note = existing.title
                 )
@@ -239,6 +247,7 @@ class AddEditTransactionViewModel @Inject constructor(
 
     fun deleteTransaction(onDeleted: () -> Unit) {
         val id = transactionId ?: return
+        if (_uiState.value.debtEntry != null) return
         viewModelScope.launch {
             val existing = transactionRepository.fetchAll().firstOrNull { it.id == id } ?: return@launch
             transactionRepository.delete(existing)
@@ -249,7 +258,7 @@ class AddEditTransactionViewModel @Inject constructor(
     fun save(onSaved: () -> Unit) {
         val state = _uiState.value
         val category = state.selectedCategory ?: return
-        if (!state.canSave) return
+        if (!state.canSave || state.debtEntry != null) return
         // Capitalizes only the first letter, leaving the rest of what the user typed
         // untouched — keeps the Transactions list consistent regardless of whether the
         // user happened to type in lowercase, without imposing Title Case on every word.

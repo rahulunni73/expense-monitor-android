@@ -4,10 +4,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -37,7 +40,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.lazycoder.expensemonitor.ui.components.CancelHeader
 import com.lazycoder.expensemonitor.ui.components.LogRepaymentDialog
-import com.lazycoder.expensemonitor.ui.components.RecordDebtTransactionDialog
+import com.lazycoder.expensemonitor.data.local.entity.CategoryType
+import com.lazycoder.expensemonitor.data.local.entity.Transaction
+import com.lazycoder.expensemonitor.domain.DebtEntryKind
+import com.lazycoder.expensemonitor.domain.debtEntryKind
 import com.lazycoder.expensemonitor.ui.theme.ExpenseRed
 import com.lazycoder.expensemonitor.ui.theme.IncomeGreen
 import com.lazycoder.expensemonitor.util.CurrencyFormatter
@@ -54,7 +60,7 @@ fun DebtDetailScreen(
     val state by viewModel.uiState.collectAsState()
     var showRepaymentDialog by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
-    var pendingRepaymentAmount by remember { mutableStateOf<Double?>(null) }
+    var deletingEntry by remember { mutableStateOf<Transaction?>(null) }
     val debt = state.debt
 
     Scaffold { innerPadding ->
@@ -86,6 +92,9 @@ fun DebtDetailScreen(
             ) {
                 SummaryCard(state)
                 DetailsCard(state)
+                if (state.entries.isNotEmpty()) {
+                    EntriesCard(state.entries, onDelete = { deletingEntry = it })
+                }
             }
 
             Row(
@@ -114,22 +123,36 @@ fun DebtDetailScreen(
     if (showRepaymentDialog) {
         LogRepaymentDialog(
             remainingAmount = state.remainingAmount,
+            direction = state.direction,
             onDismiss = { showRepaymentDialog = false },
-            onConfirm = { amount ->
+            onConfirm = { amount, interest, date ->
                 showRepaymentDialog = false
-                pendingRepaymentAmount = amount
+                viewModel.logRepayment(amount, interest, date)
             }
         )
     }
 
-    pendingRepaymentAmount?.let { amount ->
-        RecordDebtTransactionDialog(
-            amount = amount,
-            direction = state.direction,
-            onDismiss = { pendingRepaymentAmount = null },
-            onResult = { recordTransaction ->
-                viewModel.logRepayment(amount, recordTransaction)
-                pendingRepaymentAmount = null
+    deletingEntry?.let { entry ->
+        AlertDialog(
+            onDismissRequest = { deletingEntry = null },
+            title = { Text("Delete this entry?") },
+            text = {
+                Text(
+                    if (entry.debtEntryKind == DebtEntryKind.REPAYMENT) {
+                        "${CurrencyFormatter.format(entry.amount)} goes back to the remaining amount."
+                    } else {
+                        "It is removed from Transactions."
+                    }
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.deleteEntry(entry)
+                    deletingEntry = null
+                }) { Text("Delete", color = ExpenseRed) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingEntry = null }) { Text("Cancel") }
             }
         )
     }
@@ -138,7 +161,16 @@ fun DebtDetailScreen(
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
             title = { Text("Delete this debt?") },
-            text = { Text("This can't be undone.") },
+            text = {
+                val count = state.entries.size
+                Text(
+                    when (count) {
+                        0 -> "This can't be undone."
+                        1 -> "Its entry in Transactions is deleted too. This can't be undone."
+                        else -> "Its $count entries in Transactions are deleted too. This can't be undone."
+                    }
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
                     showDeleteConfirm = false
@@ -206,6 +238,43 @@ private fun DetailsCard(state: DebtDetailUiState) {
             DetailRow("Repaid", CurrencyFormatter.format(state.amountRepaid))
             state.note?.let { DetailRow("Note", it) }
             state.settledDate?.let { DetailRow("Settled On", formatDate(it), valueColor = IncomeGreen) }
+        }
+    }
+}
+
+@Composable
+private fun EntriesCard(entries: List<Transaction>, onDelete: (Transaction) -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
+        Column(modifier = Modifier.padding(start = 20.dp, end = 8.dp, top = 16.dp, bottom = 8.dp)) {
+            Text("Entries in Transactions", style = MaterialTheme.typography.titleMedium)
+            entries.forEach { entry ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(entry.title)
+                        Text(
+                            formatDate(entry.date),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Text(
+                        CurrencyFormatter.format(entry.amount),
+                        fontWeight = FontWeight.Bold,
+                        color = if (entry.type == CategoryType.INCOME) IncomeGreen else ExpenseRed
+                    )
+                    // The opening entry is the debt itself: delete the debt to remove it.
+                    if (entry.debtEntryKind == DebtEntryKind.OPENING) {
+                        Spacer(modifier = Modifier.width(48.dp))
+                    } else {
+                        IconButton(onClick = { onDelete(entry) }) {
+                            Icon(Icons.Filled.Delete, contentDescription = "Delete entry")
+                        }
+                    }
+                }
+            }
         }
     }
 }

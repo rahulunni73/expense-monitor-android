@@ -70,6 +70,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.lazycoder.expensemonitor.data.local.entity.CategoryType
+import com.lazycoder.expensemonitor.data.local.entity.Transaction
 import com.lazycoder.expensemonitor.ui.components.CategoryIconChip
 import com.lazycoder.expensemonitor.ui.components.CategoryPickerDialog
 import com.lazycoder.expensemonitor.ui.components.VoiceCaptureDialog
@@ -113,14 +114,24 @@ fun AddEditTransactionScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (state.isEditMode) "Edit Transaction" else "Add Transaction") },
+                title = {
+                    Text(
+                        when {
+                            state.debtEntry != null -> "Transaction"
+                            state.isEditMode -> "Edit Transaction"
+                            else -> "Add Transaction"
+                        }
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
                 actions = {
-                    if (state.isEditMode) {
+                    if (state.debtEntry != null) {
+                        // Nothing to do here: it is managed from Debts.
+                    } else if (state.isEditMode) {
                         IconButton(onClick = { showDeleteConfirm = true }) {
                             Icon(Icons.Filled.Delete, contentDescription = "Delete transaction", tint = ExpenseRed)
                         }
@@ -139,6 +150,10 @@ fun AddEditTransactionScreen(
             )
         }
     ) { innerPadding ->
+        state.debtEntry?.let { entry ->
+            DebtEntryDetails(entry, modifier = Modifier.padding(innerPadding))
+            return@Scaffold
+        }
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -330,6 +345,33 @@ private fun formatDateLabel(date: Date): String {
         today.get(Calendar.DAY_OF_YEAR) == target.get(Calendar.DAY_OF_YEAR)
     return if (isToday) "Today" else SimpleDateFormat("d MMM", Locale.US).format(date)
 }
+
+@Composable
+private fun DebtEntryDetails(entry: Transaction, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text("₹${formatAmountText(entry.amount)}", style = MaterialTheme.typography.displayMedium)
+        Text(entry.title, style = MaterialTheme.typography.titleMedium)
+        Text(
+            "${entry.category} · ${SimpleDateFormat("d MMM yyyy", Locale.US).format(entry.date)}",
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            "Manage this from Debts.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 16.dp)
+        )
+    }
+}
+
+private fun formatAmountText(amount: Double): String =
+    if (amount == amount.toLong().toDouble()) amount.toLong().toString() else amount.toString()
 
 @Composable
 private fun NewCategoryChip(onClick: () -> Unit) {
