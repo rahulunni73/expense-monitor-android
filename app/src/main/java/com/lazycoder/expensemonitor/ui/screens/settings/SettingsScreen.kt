@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -40,10 +42,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.lazycoder.expensemonitor.domain.DashboardWidget
 import com.lazycoder.expensemonitor.notifications.hasNotificationPermission
 import com.lazycoder.expensemonitor.ui.screens.settings.components.LeadTimePickerDialog
 import com.lazycoder.expensemonitor.ui.screens.settings.components.ReminderTimePickerDialog
@@ -141,6 +145,20 @@ fun SettingsScreen(
                 }
             }
 
+            SectionHeader("Dashboard Widget")
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.selectableGroup()) {
+                    DashboardWidget.entries.forEachIndexed { index, widget ->
+                        if (index > 0) HorizontalDivider()
+                        DashboardWidgetRow(
+                            widget = widget,
+                            selected = state.dashboardWidget == widget,
+                            onClick = { viewModel.onDashboardWidgetSelected(widget) }
+                        )
+                    }
+                }
+            }
+
             SectionHeader("Preferences")
             Card(modifier = Modifier.fillMaxWidth()) {
                 SettingsRow(label = "Currency") {
@@ -152,43 +170,6 @@ fun SettingsScreen(
             Card(modifier = Modifier.fillMaxWidth()) {
                 SettingsRow(label = "Debts Tab") {
                     Switch(checked = state.debtsTabEnabled, onCheckedChange = viewModel::onDebtsTabToggled)
-                }
-            }
-
-            SectionHeader("Home Screen Cards")
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column {
-                    SettingsRow(label = "Left this month") {
-                        Switch(checked = state.homeCardNetBalanceEnabled, onCheckedChange = viewModel::onHomeCardNetBalanceToggled)
-                    }
-                    HorizontalDivider()
-                    SettingsRow(label = "Spent Today") {
-                        Switch(checked = state.homeCardSpentTodayEnabled, onCheckedChange = viewModel::onHomeCardSpentTodayToggled)
-                    }
-                    HorizontalDivider()
-                    SettingsRow(label = "EMI & Chit Funds") {
-                        Switch(checked = state.homeCardEmiChitEnabled, onCheckedChange = viewModel::onHomeCardEmiChitToggled)
-                    }
-                    HorizontalDivider()
-                    SettingsRow(label = "Debts") {
-                        Switch(checked = state.homeCardDebtsEnabled, onCheckedChange = viewModel::onHomeCardDebtsToggled)
-                    }
-                    HorizontalDivider()
-                    SettingsRow(label = "Today vs. Average") {
-                        Switch(checked = state.homeCardTodayVsAverageEnabled, onCheckedChange = viewModel::onHomeCardTodayVsAverageToggled)
-                    }
-                    HorizontalDivider()
-                    SettingsRow(label = "Top Category") {
-                        Switch(checked = state.homeCardTopCategoryEnabled, onCheckedChange = viewModel::onHomeCardTopCategoryToggled)
-                    }
-                    HorizontalDivider()
-                    SettingsRow(label = "Upcoming Due") {
-                        Switch(checked = state.homeCardUpcomingDueEnabled, onCheckedChange = viewModel::onHomeCardUpcomingDueToggled)
-                    }
-                    HorizontalDivider()
-                    SettingsRow(label = "Budget Pace") {
-                        Switch(checked = state.homeCardBudgetPaceEnabled, onCheckedChange = viewModel::onHomeCardBudgetPaceToggled)
-                    }
                 }
             }
 
@@ -344,6 +325,28 @@ private fun ThemePresetRow(
                 .size(24.dp)
                 .background(swatch, CircleShape)
         )
+    }
+}
+
+@Composable
+private fun DashboardWidgetRow(widget: DashboardWidget, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // The whole row is the button, so the circle takes no clicks of its own.
+        RadioButton(selected = selected, onClick = null)
+        Column(modifier = Modifier.padding(start = 16.dp)) {
+            Text(widget.label)
+            Text(
+                widget.description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 

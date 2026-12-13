@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.lazycoder.expensemonitor.BuildConfig
 import com.lazycoder.expensemonitor.applock.PinStorage
 import com.lazycoder.expensemonitor.data.preferences.UserPreferencesRepository
+import com.lazycoder.expensemonitor.domain.DashboardWidget
 import com.lazycoder.expensemonitor.ui.theme.AppThemePreset
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -16,6 +17,7 @@ import kotlinx.coroutines.launch
 
 data class SettingsUiState(
     val themePreset: AppThemePreset = AppThemePreset.MIDNIGHT,
+    val dashboardWidget: DashboardWidget = DashboardWidget.SPENDING_PACE,
     val debtsTabEnabled: Boolean = true,
     val appLockEnabled: Boolean = false,
     val emiRemindersEnabled: Boolean = false,
@@ -25,19 +27,12 @@ data class SettingsUiState(
     val leadDays: Int = 1,
     val reminderHour: Int = 9,
     val reminderMinute: Int = 0,
-    val appVersion: String = BuildConfig.VERSION_NAME,
-    val homeCardNetBalanceEnabled: Boolean = true,
-    val homeCardSpentTodayEnabled: Boolean = true,
-    val homeCardEmiChitEnabled: Boolean = true,
-    val homeCardDebtsEnabled: Boolean = true,
-    val homeCardTodayVsAverageEnabled: Boolean = true,
-    val homeCardTopCategoryEnabled: Boolean = true,
-    val homeCardUpcomingDueEnabled: Boolean = true,
-    val homeCardBudgetPaceEnabled: Boolean = true
+    val appVersion: String = BuildConfig.VERSION_NAME
 )
 
 private data class ThemeAndToggles(
     val theme: AppThemePreset,
+    val dashboardWidget: DashboardWidget,
     val debtsTabEnabled: Boolean,
     val appLockEnabled: Boolean
 )
@@ -45,17 +40,6 @@ private data class ThemeAndToggles(
 private data class ReminderToggles(val enabled: Boolean, val loans: Boolean, val creditCards: Boolean, val chitFunds: Boolean)
 
 private data class ReminderSchedule(val leadDays: Int, val hour: Int, val minute: Int)
-
-private data class HomeCardTogglesA(val netBalance: Boolean, val spentToday: Boolean, val emiChit: Boolean, val debts: Boolean)
-
-private data class HomeCardTogglesB(
-    val todayVsAverage: Boolean,
-    val topCategory: Boolean,
-    val upcomingDue: Boolean,
-    val budgetPace: Boolean
-)
-
-private data class HomeCardToggles(val a: HomeCardTogglesA, val b: HomeCardTogglesB)
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
@@ -66,6 +50,7 @@ class SettingsViewModel @Inject constructor(
     val uiState: StateFlow<SettingsUiState> = combine(
         combine(
             userPreferencesRepository.themePreset,
+            userPreferencesRepository.dashboardWidget,
             userPreferencesRepository.debtsTabEnabled,
             userPreferencesRepository.appLockEnabled,
             ::ThemeAndToggles
@@ -82,27 +67,11 @@ class SettingsViewModel @Inject constructor(
             userPreferencesRepository.emiRemindersTimeHour,
             userPreferencesRepository.emiRemindersTimeMinute,
             ::ReminderSchedule
-        ),
-        combine(
-            combine(
-                userPreferencesRepository.homeCardNetBalanceEnabled,
-                userPreferencesRepository.homeCardSpentTodayEnabled,
-                userPreferencesRepository.homeCardEmiChitEnabled,
-                userPreferencesRepository.homeCardDebtsEnabled,
-                ::HomeCardTogglesA
-            ),
-            combine(
-                userPreferencesRepository.homeCardTodayVsAverageEnabled,
-                userPreferencesRepository.homeCardTopCategoryEnabled,
-                userPreferencesRepository.homeCardUpcomingDueEnabled,
-                userPreferencesRepository.homeCardBudgetPaceEnabled,
-                ::HomeCardTogglesB
-            ),
-            ::HomeCardToggles
         )
-    ) { themeAndToggles, toggles, schedule, homeCards ->
+    ) { themeAndToggles, toggles, schedule ->
         SettingsUiState(
             themePreset = themeAndToggles.theme,
+            dashboardWidget = themeAndToggles.dashboardWidget,
             debtsTabEnabled = themeAndToggles.debtsTabEnabled,
             appLockEnabled = themeAndToggles.appLockEnabled,
             emiRemindersEnabled = toggles.enabled,
@@ -111,15 +80,7 @@ class SettingsViewModel @Inject constructor(
             chitFundsEnabled = toggles.chitFunds,
             leadDays = schedule.leadDays,
             reminderHour = schedule.hour,
-            reminderMinute = schedule.minute,
-            homeCardNetBalanceEnabled = homeCards.a.netBalance,
-            homeCardSpentTodayEnabled = homeCards.a.spentToday,
-            homeCardEmiChitEnabled = homeCards.a.emiChit,
-            homeCardDebtsEnabled = homeCards.a.debts,
-            homeCardTodayVsAverageEnabled = homeCards.b.todayVsAverage,
-            homeCardTopCategoryEnabled = homeCards.b.topCategory,
-            homeCardUpcomingDueEnabled = homeCards.b.upcomingDue,
-            homeCardBudgetPaceEnabled = homeCards.b.budgetPace
+            reminderMinute = schedule.minute
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
 
@@ -135,6 +96,10 @@ class SettingsViewModel @Inject constructor(
 
     fun onThemeSelected(preset: AppThemePreset) {
         viewModelScope.launch { userPreferencesRepository.setThemePreset(preset) }
+    }
+
+    fun onDashboardWidgetSelected(widget: DashboardWidget) {
+        viewModelScope.launch { userPreferencesRepository.setDashboardWidget(widget) }
     }
 
     fun onDebtsTabToggled(enabled: Boolean) {
@@ -173,37 +138,5 @@ class SettingsViewModel @Inject constructor(
 
     fun onReminderTimeSelected(hour: Int, minute: Int) {
         viewModelScope.launch { userPreferencesRepository.setEmiRemindersTime(hour, minute) }
-    }
-
-    fun onHomeCardNetBalanceToggled(enabled: Boolean) {
-        viewModelScope.launch { userPreferencesRepository.setHomeCardNetBalanceEnabled(enabled) }
-    }
-
-    fun onHomeCardSpentTodayToggled(enabled: Boolean) {
-        viewModelScope.launch { userPreferencesRepository.setHomeCardSpentTodayEnabled(enabled) }
-    }
-
-    fun onHomeCardEmiChitToggled(enabled: Boolean) {
-        viewModelScope.launch { userPreferencesRepository.setHomeCardEmiChitEnabled(enabled) }
-    }
-
-    fun onHomeCardDebtsToggled(enabled: Boolean) {
-        viewModelScope.launch { userPreferencesRepository.setHomeCardDebtsEnabled(enabled) }
-    }
-
-    fun onHomeCardTodayVsAverageToggled(enabled: Boolean) {
-        viewModelScope.launch { userPreferencesRepository.setHomeCardTodayVsAverageEnabled(enabled) }
-    }
-
-    fun onHomeCardTopCategoryToggled(enabled: Boolean) {
-        viewModelScope.launch { userPreferencesRepository.setHomeCardTopCategoryEnabled(enabled) }
-    }
-
-    fun onHomeCardUpcomingDueToggled(enabled: Boolean) {
-        viewModelScope.launch { userPreferencesRepository.setHomeCardUpcomingDueEnabled(enabled) }
-    }
-
-    fun onHomeCardBudgetPaceToggled(enabled: Boolean) {
-        viewModelScope.launch { userPreferencesRepository.setHomeCardBudgetPaceEnabled(enabled) }
     }
 }

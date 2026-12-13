@@ -43,6 +43,18 @@ data class BreakdownSlice(
     val subcategories: List<SubcategoryTotal> = emptyList()
 )
 
+/** Spending by main category, shared with Home so both charts always agree. */
+fun List<Transaction>.breakdownSlices(categories: List<Category>): List<BreakdownSlice> {
+    val totals = filter { it.isSpending }.totalsByMainCategory(categories)
+    val totalExpense = totals.sumOf { it.amount }
+    if (totalExpense <= 0.0) return emptyList()
+    return totals.map {
+        BreakdownSlice(
+            it.name, it.icon, it.amount, (it.amount / totalExpense).toFloat(), it.transactions, it.subcategories
+        )
+    }
+}
+
 data class ReportsUiState(
     val granularity: ReportGranularity = ReportGranularity.MONTH,
     val periodLabel: String = "",
@@ -158,7 +170,7 @@ class ReportsViewModel @Inject constructor(
             summary = summary,
             comparisonText = comparisonText,
             trendBuckets = trendBuckets(periodTransactions, granularity, range),
-            breakdownSlices = breakdownSlices(periodTransactions, categories),
+            breakdownSlices = periodTransactions.breakdownSlices(categories),
             burdenRatioText = burdenText,
             burdenRatioFraction = burdenFraction,
             hasBudgetPlan = categories.any { !it.isArchived && it.budgetAmount != null },
@@ -221,17 +233,6 @@ class ReportsViewModel @Inject constructor(
             cursor = next
         }
         return buckets
-    }
-
-    private fun breakdownSlices(periodTransactions: List<Transaction>, categories: List<Category>): List<BreakdownSlice> {
-        val totals = periodTransactions.filter { it.isSpending }.totalsByMainCategory(categories)
-        val totalExpense = totals.sumOf { it.amount }
-        if (totalExpense <= 0.0) return emptyList()
-        return totals.map {
-            BreakdownSlice(
-                it.name, it.icon, it.amount, (it.amount / totalExpense).toFloat(), it.transactions, it.subcategories
-            )
-        }
     }
 
     /** Always scoped to the real current calendar month, independent of the selected
