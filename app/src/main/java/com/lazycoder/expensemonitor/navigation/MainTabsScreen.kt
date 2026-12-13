@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -75,9 +76,8 @@ fun MainTabsScreen(
 
                 tabs.forEach { tab ->
                     NavigationBarItem(
-                        selected = currentDestination?.hierarchy?.any {
-                            it.route == tab.route::class.qualifiedName
-                        } == true,
+                        // Not by comparing class names: the release build shortens those.
+                        selected = currentDestination?.hierarchy?.any { it.hasRoute(tab.route::class) } == true,
                         onClick = {
                             navController.navigate(tab.route) {
                                 popUpTo(navController.graph.findStartDestination().id) {
