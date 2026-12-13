@@ -18,9 +18,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -34,7 +36,9 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -181,12 +185,15 @@ fun AddEditTransactionScreen(
                 items(state.categoriesForType, key = { it.id }) { category ->
                     CategoryIconChip(
                         category = category,
-                        selected = state.selectedCategory?.id == category.id,
+                        selected = state.selectedMain?.id == category.id,
                         onClick = { viewModel.onCategorySelected(category) }
                     )
                 }
-                item {
-                    NewCategoryChip(onClick = { showAddCategoryDialog = true })
+                // Expense main categories are fixed; "New" is in the subcategory row.
+                if (state.type == CategoryType.INCOME) {
+                    item {
+                        NewCategoryChip(onClick = { showAddCategoryDialog = true })
+                    }
                 }
             }
 
@@ -203,6 +210,34 @@ fun AddEditTransactionScreen(
                             .fillMaxWidth()
                             .padding(top = 8.dp)
                     )
+
+                    state.subcategoryParent?.let { main ->
+                        Text(
+                            text = if (state.subcategoryRequired) "${main.name}: choose one" else "${main.name} (optional)",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(state.subcategories, key = { it.id }) { subcategory ->
+                                FilterChip(
+                                    selected = state.selectedCategory?.id == subcategory.id,
+                                    onClick = { viewModel.onSubcategoryToggled(subcategory) },
+                                    label = { Text(subcategory.name) }
+                                )
+                            }
+                            item(key = "new-subcategory") {
+                                AssistChip(
+                                    onClick = { showAddCategoryDialog = true },
+                                    label = { Text("New") },
+                                    leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null) }
+                                )
+                            }
+                        }
+                    }
 
                     OutlinedTextField(
                         value = state.note,
@@ -251,6 +286,8 @@ fun AddEditTransactionScreen(
 
     if (showAddCategoryDialog) {
         CategoryPickerDialog(
+            title = if (state.subcategoryParentIdForNew == null) "New Category" else "New Subcategory",
+            isNameTaken = state::isNameTaken,
             onDismiss = { showAddCategoryDialog = false },
             onConfirm = { name, icon, description ->
                 viewModel.onCreateCategory(name, icon, description)

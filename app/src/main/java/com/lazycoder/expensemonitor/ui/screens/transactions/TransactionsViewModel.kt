@@ -20,7 +20,10 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 import javax.inject.Inject
+import com.lazycoder.expensemonitor.domain.FilterOptions
+import com.lazycoder.expensemonitor.domain.inCategories
 import com.lazycoder.expensemonitor.domain.periodSummary
+import com.lazycoder.expensemonitor.domain.searchFilterOptions
 
 data class TransactionsUiState(
     val month: Int,
@@ -50,6 +53,8 @@ data class TransactionsUiState(
     val totalExpense: Double get() = transactions.periodSummary().spent
     val totalIncome: Double get() = transactions.periodSummary().earned
 }
+
+private data class CategorySelection(val ids: Set<String>, val selected: List<Category>, val all: List<Category>)
 
 @HiltViewModel
 class TransactionsViewModel @Inject constructor(
@@ -81,6 +86,18 @@ class TransactionsViewModel @Inject constructor(
 
     val allCategories: StateFlow<List<Category>> = categoryRepository.observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val filterOptions: StateFlow<Map<CategoryType, FilterOptions>> = combine(
+        categoryRepository.observeAll(),
+        transactionRepository.observeAll()
+    ) { categories, transactions ->
+        CategoryType.entries.associateWith { searchFilterOptions(categories, transactions, it) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    // The applied filter (category ids) together with the categories needed to apply it.
+    private val categorySelection = combine(_categoryFilter, categoryRepository.observeAll()) { ids, all ->
+        CategorySelection(ids, all.filter { it.id in ids }, all)
+    }
 
     /** The selected month's transactions, independent of `_selectedDay` — unlike
      * `periodFilteredTransactions`/`uiState.transactions`, this never narrows to a single
@@ -125,15 +142,16 @@ class TransactionsViewModel @Inject constructor(
         scopedTransactions,
         _searchQuery,
         _typeFilter,
-        _categoryFilter,
+        categorySelection,
         _searchAllTime
-    ) { scoped, query, type, categories, allTime ->
+    ) { scoped, query, type, selection, allTime ->
         val scopeBase = if (allTime) scoped.all else scoped.periodFiltered
         val filtered = scopeBase.filter { transaction ->
             val matchesQuery = query.isBlank() || transaction.title.contains(query, ignoreCase = true)
             val matchesType = type == null || transaction.type == type
-            val matchesCategory = categories.isEmpty() || transaction.category in categories
-            matchesQuery && matchesType && matchesCategory
+            matchesQuery && matchesType
+        }.let { matches ->
+            if (selection.ids.isEmpty()) matches else matches.inCategories(selection.selected, selection.all)
         }.sortedByDescending { it.date }
         TransactionsUiState(
             month = _selectedMonth.value,
@@ -142,7 +160,7 @@ class TransactionsViewModel @Inject constructor(
             transactions = filtered,
             searchQuery = query,
             typeFilter = type,
-            categoryFilter = categories,
+            categoryFilter = selection.ids,
             searchAllTime = allTime
         )
     }.stateIn(
@@ -182,9 +200,9 @@ class TransactionsViewModel @Inject constructor(
         _draftCategoryFilter.value = _categoryFilter.value
     }
 
-    fun onDraftCategoryToggled(categoryName: String) {
+    fun onDraftCategoryToggled(categoryId: String) {
         _draftCategoryFilter.update { current ->
-            if (categoryName in current) current - categoryName else current + categoryName
+            if (categoryId in current) current - categoryId else current + categoryId
         }
     }
 

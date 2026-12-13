@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
@@ -32,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.lazycoder.expensemonitor.data.local.entity.CategoryType
+import com.lazycoder.expensemonitor.domain.FilterOptions
 import com.lazycoder.expensemonitor.ui.components.CategoryIconChip
 import com.lazycoder.expensemonitor.ui.screens.transactions.TransactionsViewModel
 
@@ -40,13 +42,11 @@ fun SelectCategoriesScreen(
     viewModel: TransactionsViewModel,
     onDone: () -> Unit
 ) {
-    val allCategories by viewModel.allCategories.collectAsState()
-    val draftCategoryNames by viewModel.draftCategoryFilter.collectAsState()
+    val filterOptions by viewModel.filterOptions.collectAsState()
+    val draftCategoryIds by viewModel.draftCategoryFilter.collectAsState()
     var selectedType by remember { mutableStateOf(CategoryType.EXPENSE) }
 
-    val categoriesForType = remember(allCategories, selectedType) {
-        allCategories.filter { it.type == selectedType }.sortedBy { it.name }
-    }
+    val options = filterOptions[selectedType] ?: FilterOptions()
 
     Scaffold { innerPadding ->
         Column(
@@ -96,12 +96,28 @@ fun SelectCategoriesScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(categoriesForType, key = { it.id }) { category ->
+                items(options.current, key = { it.id }) { category ->
                     CategoryIconChip(
                         category = category,
-                        selected = category.name in draftCategoryNames,
-                        onClick = { viewModel.onDraftCategoryToggled(category.name) }
+                        selected = category.id in draftCategoryIds,
+                        onClick = { viewModel.onDraftCategoryToggled(category.id) }
                     )
+                }
+                if (options.older.isNotEmpty()) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Text(
+                            "Older categories",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    items(options.older, key = { it.id }) { category ->
+                        CategoryIconChip(
+                            category = category,
+                            selected = category.id in draftCategoryIds,
+                            onClick = { viewModel.onDraftCategoryToggled(category.id) }
+                        )
+                    }
                 }
             }
         }

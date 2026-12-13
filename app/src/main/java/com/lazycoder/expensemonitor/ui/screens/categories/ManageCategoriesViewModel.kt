@@ -11,9 +11,9 @@ import com.lazycoder.expensemonitor.domain.entriesAfterDelete
 import com.lazycoder.expensemonitor.domain.entriesAfterRename
 import com.lazycoder.expensemonitor.domain.isNameTaken
 import com.lazycoder.expensemonitor.domain.manageSections
+import com.lazycoder.expensemonitor.domain.newOrRestored
 import com.lazycoder.expensemonitor.domain.subcategoriesOf
 import dagger.hilt.android.lifecycle.HiltViewModel
-import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -52,30 +52,13 @@ class ManageCategoriesViewModel @Inject constructor(
         _type.value = type
     }
 
-    /** [parentId] null adds a main (income) category. Re-adding a deleted subcategory
-     * brings the same row back instead of creating a twin. */
+    /** [parentId] null adds a main (income) category. */
     fun addCategory(name: String, icon: String, description: String?, parentId: String?, type: CategoryType) {
-        val trimmedName = name.trim()
-        val deleted = uiState.value.categories.firstOrNull {
-            it.isArchived && it.parentId == parentId && it.parentId != null && it.name.equals(trimmedName, ignoreCase = true)
-        }
+        val existing = uiState.value.categories
+        val category = existing.newOrRestored(name, icon, description, parentId, type)
         viewModelScope.launch {
-            if (deleted != null) {
-                categoryRepository.update(
-                    deleted.copy(name = trimmedName, icon = icon, description = description, isArchived = false)
-                )
-            } else {
-                categoryRepository.add(
-                    Category(
-                        id = UUID.randomUUID().toString(),
-                        name = trimmedName,
-                        icon = icon,
-                        type = type,
-                        description = description,
-                        parentId = parentId
-                    )
-                )
-            }
+            if (existing.any { it.id == category.id }) categoryRepository.update(category)
+            else categoryRepository.add(category)
         }
     }
 

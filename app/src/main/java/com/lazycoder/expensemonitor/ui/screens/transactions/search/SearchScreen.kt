@@ -52,14 +52,14 @@ fun SearchScreen(
 ) {
     val appliedState by viewModel.uiState.collectAsState()
     val allCategories by viewModel.allCategories.collectAsState()
-    val draftCategoryNames by viewModel.draftCategoryFilter.collectAsState()
+    val draftCategoryIds by viewModel.draftCategoryFilter.collectAsState()
 
     var draftQuery by rememberSaveable { mutableStateOf(appliedState.searchQuery) }
     var draftType by rememberSaveable { mutableStateOf(appliedState.typeFilter) }
     var draftAllTime by rememberSaveable { mutableStateOf(appliedState.searchAllTime) }
 
-    val selectedCategories = remember(allCategories, draftCategoryNames) {
-        allCategories.filter { it.name in draftCategoryNames }
+    val selectedCategories = remember(allCategories, draftCategoryIds) {
+        allCategories.filter { it.id in draftCategoryIds }
     }
 
     Scaffold { innerPadding ->

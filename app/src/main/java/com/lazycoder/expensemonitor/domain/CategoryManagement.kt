@@ -5,6 +5,7 @@ import com.lazycoder.expensemonitor.data.local.defaultCategories
 import com.lazycoder.expensemonitor.data.local.entity.Category
 import com.lazycoder.expensemonitor.data.local.entity.CategoryType
 import com.lazycoder.expensemonitor.data.local.entity.Transaction
+import java.util.UUID
 
 private val defaultOrder = defaultCategories.withIndex().associate { (index, category) -> category.id to index }
 
@@ -52,6 +53,27 @@ fun List<Category>.isNameTaken(name: String, parentId: String?, type: CategoryTy
         !it.isArchived && it.id != excludingId && it.parentId == parentId && it.type == type &&
             it.name.equals(name.trim(), ignoreCase = true)
     }
+
+/** The row to save for a new category. Re-adding a deleted subcategory brings the same row
+ * back instead of creating a twin; its id is then already in the list. */
+fun List<Category>.newOrRestored(
+    name: String, icon: String, description: String?, parentId: String?, type: CategoryType
+): Category {
+    val trimmedName = name.trim()
+    val deleted = firstOrNull {
+        it.isArchived && it.parentId != null && it.parentId == parentId &&
+            it.name.equals(trimmedName, ignoreCase = true)
+    }
+    return deleted?.copy(name = trimmedName, icon = icon, description = description, isArchived = false)
+        ?: Category(
+            id = UUID.randomUUID().toString(),
+            name = trimmedName,
+            icon = icon,
+            type = type,
+            description = description,
+            parentId = parentId
+        )
+}
 
 /** Entries whose copied name and icon must follow a renamed category. Income categories
  * carried over from before two levels also own same-named entries that have no id. */

@@ -9,8 +9,12 @@ import com.lazycoder.expensemonitor.data.local.entity.CategoryType
 import com.lazycoder.expensemonitor.data.local.entity.Transaction
 import com.lazycoder.expensemonitor.data.repository.CategoryRepository
 import com.lazycoder.expensemonitor.data.repository.TransactionRepository
+import com.lazycoder.expensemonitor.data.local.CategoryIds
 import com.lazycoder.expensemonitor.domain.VoiceTransactionParser
+import com.lazycoder.expensemonitor.domain.isNameTaken
+import com.lazycoder.expensemonitor.domain.newOrRestored
 import com.lazycoder.expensemonitor.domain.selectableMainCategories
+import com.lazycoder.expensemonitor.domain.subcategoriesOf
 import com.lazycoder.expensemonitor.navigation.RootDestination
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,7 +33,10 @@ data class AddEditTransactionUiState(
     val pendingOperator: Char? = null,
     val firstOperand: String? = null,
     val allCategories: List<Category> = emptyList(),
+    // The category that will be saved: a main category or one of its subcategories.
     val selectedCategory: Category? = null,
+    // What an entry being edited already had, so it can be saved again unchanged.
+    val savedCategoryId: String? = null,
     val date: Date = Date(),
     val note: String = "",
     // Voice entry can populate amount/note without ever matching a category (pure
@@ -40,6 +47,27 @@ data class AddEditTransactionUiState(
 ) {
     val categoriesForType: List<Category>
         get() = allCategories.selectableMainCategories(type)
+    val selectedMain: Category?
+        get() = selectedCategory?.let { selected ->
+            if (selected.parentId == null) selected
+            else allCategories.firstOrNull { it.id == selected.parentId }
+        }
+    // Null hides the subcategory row: income is one level, and old or automatic entries
+    // have a category that is not offered here.
+    val subcategoryParent: Category?
+        get() = selectedMain?.takeIf { main ->
+            type == CategoryType.EXPENSE && categoriesForType.any { it.id == main.id }
+        }
+    val subcategories: List<Category>
+        get() = subcategoryParent?.let { allCategories.subcategoriesOf(it.id) }.orEmpty()
+    val subcategoryRequired: Boolean get() = subcategoryParent?.id == CategoryIds.LOANS_SAVINGS
+    val needsSubcategory: Boolean
+        get() = selectedCategory?.id == CategoryIds.LOANS_SAVINGS && savedCategoryId != CategoryIds.LOANS_SAVINGS
+    fun isNameTaken(name: String): Boolean =
+        allCategories.isNameTaken(name, subcategoryParentIdForNew, type)
+    // A new expense category is a subcategory of the selected one; income has none.
+    val subcategoryParentIdForNew: String?
+        get() = if (type == CategoryType.EXPENSE) subcategoryParent?.id else null
     val hasPendingOperation: Boolean get() = pendingOperator != null
     val displayAmount: String
         get() = if (pendingOperator != null && firstOperand != null) {
@@ -48,7 +76,8 @@ data class AddEditTransactionUiState(
             amountInput
         }
     val amount: Double get() = amountInput.toDoubleOrNull() ?: 0.0
-    val canSave: Boolean get() = !hasPendingOperation && amount > 0 && selectedCategory != null
+    val canSave: Boolean
+        get() = !hasPendingOperation && amount > 0 && selectedCategory != null && !needsSubcategory
 }
 
 @HiltViewModel
@@ -85,6 +114,7 @@ class AddEditTransactionViewModel @Inject constructor(
                         // An old entry belongs to the archived category of that name,
                         // even when a new category happens to share the name.
                         ?: categories.filter { c -> c.name == existing.category }.maxByOrNull { c -> c.isArchived },
+                    savedCategoryId = existing.categoryId,
                     date = existing.date,
                     note = existing.title
                 )
@@ -159,6 +189,13 @@ class AddEditTransactionViewModel @Inject constructor(
         _uiState.update { it.copy(selectedCategory = category) }
     }
 
+    /** Tapping the chosen subcategory again goes back to just the main category. */
+    fun onSubcategoryToggled(category: Category) {
+        _uiState.update {
+            it.copy(selectedCategory = if (it.selectedCategory?.id == category.id) it.subcategoryParent else category)
+        }
+    }
+
     fun onDateSelected(date: Date) {
         _uiState.update { it.copy(date = date) }
     }
@@ -188,19 +225,15 @@ class AddEditTransactionViewModel @Inject constructor(
     }
 
     fun onCreateCategory(name: String, icon: String, description: String? = null) {
-        val trimmedName = name.trim()
-        if (trimmedName.isEmpty()) return
-        val newCategory = Category(
-            id = UUID.randomUUID().toString(),
-            name = trimmedName,
-            icon = icon,
-            type = _uiState.value.type,
-            isSystemDefined = false,
-            description = description
+        if (name.isBlank()) return
+        val state = _uiState.value
+        val category = state.allCategories.newOrRestored(
+            name, icon, description, state.subcategoryParentIdForNew, state.type
         )
         viewModelScope.launch {
-            categoryRepository.add(newCategory)
-            _uiState.update { it.copy(selectedCategory = newCategory) }
+            if (state.allCategories.any { it.id == category.id }) categoryRepository.update(category)
+            else categoryRepository.add(category)
+            _uiState.update { it.copy(selectedCategory = category) }
         }
     }
 
