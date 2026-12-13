@@ -45,12 +45,6 @@ android {
         }
     }
     buildTypes {
-        debug {
-            // Temporary, for the category redesign branch: installs the test build next to
-            // the daily app. This branch moves the database to version 7, which a build from
-            // main can no longer open. Remove before merging to main.
-            applicationIdSuffix = ".redesign"
-        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
