@@ -25,6 +25,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -52,6 +53,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.lazycoder.expensemonitor.data.local.entity.Transaction
 import com.lazycoder.expensemonitor.domain.ReportGranularity
+import com.lazycoder.expensemonitor.domain.SubcategoryTotal
+import com.lazycoder.expensemonitor.domain.lines
 import com.lazycoder.expensemonitor.ui.screens.reports.components.ExpenseBreakdownChart
 import com.lazycoder.expensemonitor.ui.screens.reports.components.SpendingTrendChart
 import com.lazycoder.expensemonitor.ui.screens.transactions.TransactionRow
@@ -63,7 +66,14 @@ import java.util.Date
 import java.util.Locale
 import com.lazycoder.expensemonitor.domain.isSpending
 
-private data class TransactionDrillDown(val title: String, val transactions: List<Transaction>)
+// With subcategories it lists those first; picking one opens its transactions, and
+// [parent] is where to go back to.
+private data class TransactionDrillDown(
+    val title: String,
+    val transactions: List<Transaction>,
+    val subcategories: List<SubcategoryTotal> = emptyList(),
+    val parent: TransactionDrillDown? = null
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -142,10 +152,9 @@ fun ReportsScreen(
                     slices = state.breakdownSlices,
                     modifier = Modifier.padding(16.dp),
                     onCategoryClick = { categoryName ->
-                        val transactions = state.periodTransactions.filter {
-                            it.isSpending && it.category == categoryName
+                        state.breakdownSlices.firstOrNull { it.categoryName == categoryName }?.let {
+                            drillDown = TransactionDrillDown(categoryName, it.transactions, it.subcategories)
                         }
-                        drillDown = TransactionDrillDown(categoryName, transactions)
                     }
                 )
             }
@@ -186,6 +195,11 @@ fun ReportsScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                drillDownState.parent?.let { parent ->
+                    IconButton(onClick = { drillDown = parent }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to ${parent.title}")
+                    }
+                }
                 Text(
                     drillDownState.title,
                     style = MaterialTheme.typography.titleLarge,
@@ -207,6 +221,19 @@ fun ReportsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)
                 )
+            } else if (drillDownState.subcategories.isNotEmpty()) {
+                LazyColumn(modifier = Modifier.padding(bottom = 16.dp)) {
+                    items(drillDownState.subcategories, key = { it.name }) { subcategory ->
+                        SubcategoryRow(
+                            subcategory = subcategory,
+                            onClick = {
+                                drillDown = TransactionDrillDown(
+                                    subcategory.name, subcategory.transactions, parent = drillDownState
+                                )
+                            }
+                        )
+                    }
+                }
             } else {
                 LazyColumn {
                     items(drillDownState.transactions, key = { it.id }) { transaction ->
@@ -396,28 +423,55 @@ private fun DateFieldRow(label: String, value: String?, onClick: () -> Unit) {
 
 @Composable
 private fun NetBalanceCard(state: ReportsUiState, modifier: Modifier = Modifier) {
+    val periodNoun = when (state.granularity) {
+        ReportGranularity.WEEK -> "this week"
+        ReportGranularity.MONTH -> "this month"
+        ReportGranularity.YEAR -> "this year"
+        ReportGranularity.CUSTOM -> "in this period"
+    }
     Card(modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(20.dp)) {
-            Text("Net Balance", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            state.summary.lines.forEach { line ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(line.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        (if (line.addsToLeft) "+ " else "− ") + CurrencyFormatter.format(line.amount),
+                        color = if (line.addsToLeft) IncomeGreen else ExpenseRed,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+            if (state.summary.lines.isNotEmpty()) {
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+            }
+            Text("Left $periodNoun", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
-                text = CurrencyFormatter.format(state.netBalance),
+                text = CurrencyFormatter.format(state.summary.left),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold
             )
             state.comparisonText?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Row(modifier = Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                Column {
-                    Text("Income", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(CurrencyFormatter.format(state.totalIncome), color = IncomeGreen, fontWeight = FontWeight.Bold)
-                }
-                Column {
-                    Text("Expense", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(CurrencyFormatter.format(state.totalExpense), color = ExpenseRed, fontWeight = FontWeight.Bold)
-                }
+                Text("Spending: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+    }
+}
+
+@Composable
+private fun SubcategoryRow(subcategory: SubcategoryTotal, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(subcategory.name, modifier = Modifier.weight(1f))
+        Text(CurrencyFormatter.format(subcategory.amount), fontWeight = FontWeight.Bold)
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
     }
 }
 

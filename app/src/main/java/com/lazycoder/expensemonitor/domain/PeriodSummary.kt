@@ -29,6 +29,20 @@ data class PeriodSummary(
     val left: Double get() = earned - spent + borrowAndLendNet
 }
 
+/** One line of the working behind what is left. */
+data class SummaryLine(val label: String, val amount: Double, val addsToLeft: Boolean)
+
+/** Only the lines that have something in them. */
+val PeriodSummary.lines: List<SummaryLine>
+    get() = listOf(
+        SummaryLine("Earned", earned, true),
+        SummaryLine("Spent", spent, false),
+        SummaryLine("Borrowed", borrowed, true),
+        SummaryLine("Lent", lent, false),
+        SummaryLine("Paid back", paidBack, false),
+        SummaryLine("Got back", gotBack, true)
+    ).filter { it.amount != 0.0 }
+
 fun List<Transaction>.periodSummary(): PeriodSummary {
     fun total(categoryId: String) = filter { it.categoryId == categoryId }.sumOf { it.amount }
     return PeriodSummary(

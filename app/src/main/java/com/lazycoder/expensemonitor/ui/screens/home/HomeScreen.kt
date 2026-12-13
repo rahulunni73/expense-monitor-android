@@ -184,7 +184,7 @@ private fun NetBalanceCard(state: HomeUiState, modifier: Modifier = Modifier) {
     Card(modifier = modifier) {
         Column(modifier = Modifier.padding(20.dp)) {
             Text(
-                "Net Balance",
+                "Left this month",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -193,6 +193,15 @@ private fun NetBalanceCard(state: HomeUiState, modifier: Modifier = Modifier) {
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold
             )
+            // Says why what is left differs from income minus expense.
+            if (state.borrowAndLendNet != 0.0) {
+                val sign = if (state.borrowAndLendNet > 0) "+" else "−"
+                Text(
+                    "Includes $sign ${CurrencyFormatter.format(abs(state.borrowAndLendNet))} from borrowing & lending",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             Spacer(modifier = Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 BalanceChip(

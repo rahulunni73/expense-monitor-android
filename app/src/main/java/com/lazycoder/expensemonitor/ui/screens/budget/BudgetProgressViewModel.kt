@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import com.lazycoder.expensemonitor.domain.isSpending
+import com.lazycoder.expensemonitor.domain.spentUnder
 
 data class BudgetCategoryProgress(val category: Category, val spent: Double, val budget: Double?)
 
@@ -55,22 +55,20 @@ class BudgetProgressViewModel @Inject constructor(
         val granularity = if (period == BudgetPeriod.YEAR) ReportGranularity.YEAR else ReportGranularity.MONTH
         val range = ReportPeriod.rangeFor(granularity, Date())
 
-        val spentByCategory = transactions
-            .filter { it.isSpending && it.date >= range.start && it.date < range.endExclusive }
-            .groupBy { it.category }
-            .mapValues { (_, txns) -> txns.sumOf { it.amount } }
+        val periodTransactions = transactions.filter { it.date >= range.start && it.date < range.endExclusive }
 
         val expenseCategories = categories.selectableMainCategories(CategoryType.EXPENSE).sortedBy { it.name }
         val budgetedCategories = expenseCategories.filter { it.budgetAmount != null }
 
-        val totalSpent = budgetedCategories.sumOf { spentByCategory[it.name] ?: 0.0 }
+        val spentByCategory = expenseCategories.associate { it.id to periodTransactions.spentUnder(it, categories) }
+        val totalSpent = budgetedCategories.sumOf { spentByCategory.getValue(it.id) }
         val totalBudget = budgetedCategories.sumOf { it.budgetAmount ?: 0.0 }
         val fraction = if (totalBudget > 0) (totalSpent / totalBudget).toFloat() else 0f
 
         val categoryProgress = expenseCategories.map { category ->
             BudgetCategoryProgress(
                 category = category,
-                spent = spentByCategory[category.name] ?: 0.0,
+                spent = spentByCategory.getValue(category.id),
                 budget = category.budgetAmount
             )
         }

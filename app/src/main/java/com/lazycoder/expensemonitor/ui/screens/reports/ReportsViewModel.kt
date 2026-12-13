@@ -28,17 +28,25 @@ import kotlinx.coroutines.flow.stateIn
 import com.lazycoder.expensemonitor.domain.isEarning
 import com.lazycoder.expensemonitor.domain.isSpending
 import com.lazycoder.expensemonitor.domain.periodSummary
+import com.lazycoder.expensemonitor.domain.PeriodSummary
+import com.lazycoder.expensemonitor.domain.SubcategoryTotal
+import com.lazycoder.expensemonitor.domain.totalsByMainCategory
 
 data class TrendBucket(val label: String, val amount: Double, val start: Date, val endExclusive: Date)
 
-data class BreakdownSlice(val categoryName: String, val icon: String, val amount: Double, val fraction: Float)
+data class BreakdownSlice(
+    val categoryName: String,
+    val icon: String,
+    val amount: Double,
+    val fraction: Float,
+    val transactions: List<Transaction> = emptyList(),
+    val subcategories: List<SubcategoryTotal> = emptyList()
+)
 
 data class ReportsUiState(
     val granularity: ReportGranularity = ReportGranularity.MONTH,
     val periodLabel: String = "",
-    val netBalance: Double = 0.0,
-    val totalIncome: Double = 0.0,
-    val totalExpense: Double = 0.0,
+    val summary: PeriodSummary = PeriodSummary(),
     val comparisonText: String? = null,
     val trendBuckets: List<TrendBucket> = emptyList(),
     val breakdownSlices: List<BreakdownSlice> = emptyList(),
@@ -136,25 +144,21 @@ class ReportsViewModel @Inject constructor(
         }
         val periodTransactions = transactions.filter { it.date >= range.start && it.date < range.endExclusive }
         val summary = periodTransactions.periodSummary()
-        val totalIncome = summary.earned
-        val totalExpense = summary.spent
 
         val previousExpense = transactions
             .filter { it.isSpending && it.date >= range.previousStart && it.date < range.previousEndExclusive }
             .sumOf { it.amount }
-        val comparisonText = comparisonText(granularity, totalExpense, previousExpense)
+        val comparisonText = comparisonText(granularity, summary.spent, previousExpense)
 
         val (burdenText, burdenFraction) = burdenRatio(transactions, loans, chitFunds)
 
         return ReportsUiState(
             granularity = granularity,
             periodLabel = range.label,
-            netBalance = summary.left,
-            totalIncome = totalIncome,
-            totalExpense = totalExpense,
+            summary = summary,
             comparisonText = comparisonText,
             trendBuckets = trendBuckets(periodTransactions, granularity, range),
-            breakdownSlices = breakdownSlices(periodTransactions),
+            breakdownSlices = breakdownSlices(periodTransactions, categories),
             burdenRatioText = burdenText,
             burdenRatioFraction = burdenFraction,
             hasBudgetPlan = categories.any { !it.isArchived && it.budgetAmount != null },
@@ -219,16 +223,15 @@ class ReportsViewModel @Inject constructor(
         return buckets
     }
 
-    private fun breakdownSlices(periodTransactions: List<Transaction>): List<BreakdownSlice> {
-        val expenses = periodTransactions.filter { it.isSpending }
-        val totalExpense = expenses.sumOf { it.amount }
+    private fun breakdownSlices(periodTransactions: List<Transaction>, categories: List<Category>): List<BreakdownSlice> {
+        val totals = periodTransactions.filter { it.isSpending }.totalsByMainCategory(categories)
+        val totalExpense = totals.sumOf { it.amount }
         if (totalExpense <= 0.0) return emptyList()
-        return expenses.groupBy { it.category to it.categoryIcon }
-            .map { (key, txns) ->
-                val amount = txns.sumOf { it.amount }
-                BreakdownSlice(key.first, key.second, amount, (amount / totalExpense).toFloat())
-            }
-            .sortedByDescending { it.amount }
+        return totals.map {
+            BreakdownSlice(
+                it.name, it.icon, it.amount, (it.amount / totalExpense).toFloat(), it.transactions, it.subcategories
+            )
+        }
     }
 
     /** Always scoped to the real current calendar month, independent of the selected

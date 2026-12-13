@@ -39,6 +39,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import com.lazycoder.expensemonitor.domain.isInstallmentPayment
 import com.lazycoder.expensemonitor.domain.isSpending
+import com.lazycoder.expensemonitor.domain.spentUnder
+import com.lazycoder.expensemonitor.domain.totalsByMainCategory
 import com.lazycoder.expensemonitor.domain.periodSummary
 
 data class HomeUiState(
@@ -49,6 +51,7 @@ data class HomeUiState(
     val netBalance: Double = 0.0,
     val totalIncome: Double = 0.0,
     val totalExpense: Double = 0.0,
+    val borrowAndLendNet: Double = 0.0,
     val spentToday: Double = 0.0,
     val spentTodayCount: Int = 0,
     val hasLoans: Boolean = false,
@@ -239,22 +242,21 @@ class HomeViewModel @Inject constructor(
         val dayOfMonth = today.get(Calendar.DAY_OF_MONTH)
         val dailyAverageExpense = if (dayOfMonth > 0) totalExpense / dayOfMonth else 0.0
 
-        val categoryIconByName = categories.associate { it.name to it.icon }
-        val expenseByCategoryThisMonth = currentMonthTransactions
+        val topCategory = currentMonthTransactions
             .filter { it.isSpending }
-            .groupBy { it.category }
-            .mapValues { (_, txns) -> txns.sumOf { it.amount } }
-        val topCategoryEntry = expenseByCategoryThisMonth.maxByOrNull { it.value }
-        val previousMonthAmountForTopCategory = topCategoryEntry?.let { (name, _) ->
+            .totalsByMainCategory(categories)
+            .firstOrNull()
+        val previousMonthAmountForTopCategory = topCategory?.let { top ->
             transactions
                 .filter {
-                    it.isSpending && it.category == name &&
-                        it.date >= currentMonth.previousStart && it.date < currentMonth.previousEndExclusive
+                    it.isSpending && it.date >= currentMonth.previousStart && it.date < currentMonth.previousEndExclusive
                 }
-                .sumOf { it.amount }
+                .totalsByMainCategory(categories)
+                .firstOrNull { it.name == top.name }
+                ?.amount
         } ?: 0.0
-        val topCategoryTrendPercent = if (topCategoryEntry != null && previousMonthAmountForTopCategory > 0) {
-            ((topCategoryEntry.value - previousMonthAmountForTopCategory) / previousMonthAmountForTopCategory) * 100.0
+        val topCategoryTrendPercent = if (topCategory != null && previousMonthAmountForTopCategory > 0) {
+            ((topCategory.amount - previousMonthAmountForTopCategory) / previousMonthAmountForTopCategory) * 100.0
         } else {
             null
         }
@@ -285,11 +287,7 @@ class HomeViewModel @Inject constructor(
         } else {
             transactions.filter { it.date >= budgetRange.start && it.date < budgetRange.endExclusive }
         }
-        val spentByBudgetedCategory = budgetPeriodTransactions
-            .filter { it.isSpending }
-            .groupBy { it.category }
-            .mapValues { (_, txns) -> txns.sumOf { it.amount } }
-        val budgetSpent = budgetedCategories.sumOf { spentByBudgetedCategory[it.name] ?: 0.0 }
+        val budgetSpent = budgetedCategories.sumOf { budgetPeriodTransactions.spentUnder(it, categories) }
         val budgetTotal = budgetedCategories.sumOf { it.budgetAmount ?: 0.0 }
         val budgetFraction = if (budgetTotal > 0) (budgetSpent / budgetTotal).toFloat() else 0f
 
@@ -301,6 +299,7 @@ class HomeViewModel @Inject constructor(
             netBalance = summary.left,
             totalIncome = totalIncome,
             totalExpense = totalExpense,
+            borrowAndLendNet = summary.borrowAndLendNet,
             spentToday = todayExpenseTransactions.sumOf { it.amount },
             spentTodayCount = todayExpenseTransactions.size,
             hasLoans = plainLoans.isNotEmpty(),
@@ -324,9 +323,9 @@ class HomeViewModel @Inject constructor(
             cardUpcomingDueEnabled = toggles.b.upcomingDue,
             cardBudgetPaceEnabled = toggles.b.budgetPace,
             dailyAverageExpense = dailyAverageExpense,
-            topCategoryName = topCategoryEntry?.key,
-            topCategoryIcon = topCategoryEntry?.key?.let { categoryIconByName[it] },
-            topCategoryAmount = topCategoryEntry?.value ?: 0.0,
+            topCategoryName = topCategory?.name,
+            topCategoryIcon = topCategory?.icon,
+            topCategoryAmount = topCategory?.amount ?: 0.0,
             topCategoryTrendPercent = topCategoryTrendPercent,
             upcomingDueName = upcoming?.name,
             upcomingDueAmount = upcoming?.amount ?: 0.0,

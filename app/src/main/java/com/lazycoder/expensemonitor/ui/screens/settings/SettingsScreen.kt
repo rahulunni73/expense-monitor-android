@@ -158,7 +158,7 @@ fun SettingsScreen(
             SectionHeader("Home Screen Cards")
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column {
-                    SettingsRow(label = "Net Balance") {
+                    SettingsRow(label = "Left this month") {
                         Switch(checked = state.homeCardNetBalanceEnabled, onCheckedChange = viewModel::onHomeCardNetBalanceToggled)
                     }
                     HorizontalDivider()
